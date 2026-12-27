@@ -45,20 +45,43 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Fng">
+        android:theme="@style/Theme.Riptide">
 
+        <!-- Opened through one of the two entries below, which differ in their icon only. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
         </activity>
+
+        <!-- The light icon, and the teal one the user can switch to under Look and feel. Only one is enabled. -->
+        <activity-alias
+            android:name=".IconLight"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconTeal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt"
+            android:roundIcon="@mipmap/ic_launcher_alt_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".service.GestureService"
@@ -101,9 +124,9 @@
             android:name=".automation.AutomationReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="red.elevated.fng.PAUSE" />
-                <action android:name="red.elevated.fng.RESUME" />
-                <action android:name="red.elevated.fng.TOGGLE" />
+                <action android:name="red.elevated.riptide.PAUSE" />
+                <action android:name="red.elevated.riptide.RESUME" />
+                <action android:name="red.elevated.riptide.TOGGLE" />
             </intent-filter>
         </receiver>
 

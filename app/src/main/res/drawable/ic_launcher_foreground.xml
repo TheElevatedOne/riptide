@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The screen edge with the swipe bulge coming out of it, and the back arrow in the bulge. -->
+<!-- Written by tools/make-icons.py. Change it there. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="8">
-        <path android:fillColor="#FFFFFF" android:pathData="M30,30 C31.1,30 32,30.9 32,32 L32,76 C32,77.1 31.1,78 30,78 C28.9,78 28,77.1 28,76 L28,32 C28,30.9 28.9,30 30,30 Z" />
-        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M32,34 C32,45 62,43 62,54 C62,65 32,63 32,74 Z M51,48 L48.5,45.5 L40,54 L48.5,62.5 L51,60 L45,54 Z" />
-    </group>
+    <path android:fillColor="#00796B" android:fillAlpha="0.32" android:pathData="M0,108 L0,70 C14,70 22,66 32,58 C42,50 52,44 64,44 C80,44 88,60 108,62 L108,108 Z" />
+    <path android:pathData="M0,108 L0,78 C8,78 13,77 18,73 C32,62 36,36 54,36 C72,36 76,62 90,73 C95,77 100,78 108,78 L108,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="18" android:startY="36" android:endX="90" android:endY="90" android:startColor="#26A69A" android:endColor="#00695C" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FFFFFF" android:pathData="M51.60 62.76v-6.00h4.80v6.00c0.00 0.66 0.54 1.20 1.20 1.20h3.60c0.66 0.00 1.20 -0.54 1.20 -1.20v-8.40h2.04c0.55 0.00 0.82 -0.68 0.40 -1.04L54.80 44.28c-0.46 -0.41 -1.15 -0.41 -1.61 0.00l-10.03 9.04c-0.41 0.36 -0.16 1.04 0.40 1.04H45.60v8.40c0.00 0.66 0.54 1.20 1.20 1.20h3.60c0.66 0.00 1.20 -0.54 1.20 -1.20Z" />
 </vector>

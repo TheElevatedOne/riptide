@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "fng"
+rootProject.name = "riptide"
 include(":app")

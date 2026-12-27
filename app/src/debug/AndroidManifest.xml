@@ -5,6 +5,6 @@
         <activity
             android:name=".debug.ImmersiveActivity"
             android:exported="true"
-            android:label="FNG fullscreen test" />
+            android:label="Riptide fullscreen test" />
     </application>
 </manifest>

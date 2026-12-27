@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make-icons.py. Change it there. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFF" android:pathData="M3,2 C3,8 14,8.5 14,12 C14,15.5 3,16 3,22 Z" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M18,8 L21.5,12 L18,16" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="72" android:viewportHeight="72">
+    <group android:translateX="-18" android:translateY="-18">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M0,108 L0,78 C8,78 13,77 18,73 C32,62 36,36 54,36 C72,36 76,62 90,73 C95,77 100,78 108,78 L108,108 Z M51.60 62.76v-6.00h4.80v6.00c0.00 0.66 0.54 1.20 1.20 1.20h3.60c0.66 0.00 1.20 -0.54 1.20 -1.20v-8.40h2.04c0.55 0.00 0.82 -0.68 0.40 -1.04L54.80 44.28c-0.46 -0.41 -1.15 -0.41 -1.61 0.00l-10.03 9.04c-0.41 0.36 -0.16 1.04 0.40 1.04H45.60v8.40c0.00 0.66 0.54 1.20 1.20 1.20h3.60c0.66 0.00 1.20 -0.54 1.20 -1.20Z" />
+    </group>
 </vector>

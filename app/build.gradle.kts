@@ -8,32 +8,32 @@ plugins {
 val sdk = (findProperty("compileSdk") as String?)?.toInt() ?: 37
 
 android {
-    namespace = "red.elevated.fng"
+    namespace = "red.elevated.riptide"
     compileSdk = sdk
 
     defaultConfig {
-        applicationId = "red.elevated.fng"
+        applicationId = "red.elevated.riptide"
         minSdk = 29 // Android 10: the first with gesture exclusion for the strips
         targetSdk = sdk
-        versionCode = 30000 // major * 10000 + minor * 100 + patch
-        versionName = "3.0.0-alpha"
+        versionCode = 1 // major * 10000 + minor * 100 + patch
+        versionName = "0.0.1-alpha"
     }
 
-    // The release key: FNG_KEYSTORE and its passwords, else the file ~/.android/fng/release.properties
+    // The release key: RIPTIDE_KEYSTORE and its passwords, else the file ~/.android/riptide/release.properties
     // (storeFile, storePassword, keyAlias, keyPassword) on a developer's machine. Releases signed with it install
     // over each other. Without either the release is signed with this machine's debug key.
-    val keyFile = File(System.getProperty("user.home"), ".android/fng/release.properties")
+    val keyFile = File(System.getProperty("user.home"), ".android/riptide/release.properties")
     val keyProps = Properties().apply { if (keyFile.isFile) keyFile.inputStream().use { load(it) } }
     fun key(env: String, prop: String): String? =
         System.getenv(env)?.takeIf { it.isNotBlank() } ?: keyProps.getProperty(prop)?.takeIf { it.isNotBlank() }
-    val releaseKeystore = key("FNG_KEYSTORE", "storeFile")?.let { file(it) }?.takeIf { it.exists() }
+    val releaseKeystore = key("RIPTIDE_KEYSTORE", "storeFile")?.let { file(it) }?.takeIf { it.exists() }
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = releaseKeystore
-                storePassword = key("FNG_KEYSTORE_PASSWORD", "storePassword")
-                keyAlias = key("FNG_KEY_ALIAS", "keyAlias")
-                keyPassword = key("FNG_KEY_PASSWORD", "keyPassword") ?: key("FNG_KEYSTORE_PASSWORD", "storePassword")
+                storePassword = key("RIPTIDE_KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = key("RIPTIDE_KEY_ALIAS", "keyAlias")
+                keyPassword = key("RIPTIDE_KEY_PASSWORD", "keyPassword") ?: key("RIPTIDE_KEYSTORE_PASSWORD", "storePassword")
             }
         }
     }

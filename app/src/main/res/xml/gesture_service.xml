@@ -9,5 +9,5 @@
     android:description="@string/service_description"
     android:isAccessibilityTool="false"
     android:notificationTimeout="0"
-    android:settingsActivity="red.elevated.fng.MainActivity"
+    android:settingsActivity="red.elevated.riptide.MainActivity"
     android:summary="@string/service_summary" />

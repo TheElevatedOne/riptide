@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Swipes on a running emulator and checks in the log that FNG ran the right action.
+# Swipes on a running emulator and checks in the log that Riptide ran the right action.
 # Usage: tools/emu-test.sh [serial] [all|stress]
 # Needs the debug build with the accessibility service and gestures switched on, and three-button navigation
 # (cmd overlay enable com.android.internal.systemui.navbar.threebutton): with Android's own gesture navigation the
 # system takes every swipe from the bottom edge for itself.
 set -u
 ADB="${ADB:-adb} -s ${1:-emulator-5584}"
-PKG=red.elevated.fng.debug
+PKG=red.elevated.riptide.debug
 pass=0; fail=0
 
 size() { $ADB shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+'; }
 rot() { $ADB shell dumpsys window displays | grep -oE 'mCurrentRotation=ROTATION_[0-9]+' | head -1 | grep -oE '[0-9]+$'; }
 # Width and height as they are now, turned with the display.
 wh() { local s; s=$(size); local w=${s%x*} h=${s#*x}; case "$(rot)" in 90|270) echo "$h $w";; *) echo "$w $h";; esac; }
-count() { $ADB logcat -d -s FNG:I | grep -c "$1"; }
+count() { $ADB logcat -d -s Riptide:I | grep -c "$1"; }
 # expect <text in log> <name> <swipe args...>
 expect() {
     local want=$1 name=$2; shift 2
@@ -53,9 +53,9 @@ edges() {
         expect 'bottom: action 1' "$tag bottom home" $((w/2)) $((h-3)) $((w/2)) $((h-220)) 120 ;;
     esac
 }
-fullscreen() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.fng.debug.ImmersiveActivity >/dev/null; sleep 2; }
-landscape() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.fng.debug.ImmersiveActivity --ez landscape true >/dev/null; sleep 3; }
-home() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.fng.MainActivity >/dev/null; sleep 1.2; }
+fullscreen() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity >/dev/null; sleep 2; }
+landscape() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity --ez landscape true >/dev/null; sleep 3; }
+home() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.MainActivity >/dev/null; sleep 1.2; }
 
 case "${2:-all}" in
 all)
@@ -80,7 +80,7 @@ all)
     edges "portrait again"
 
     echo "-- keyboard"
-    $ADB shell am start --activity-clear-task -n $PKG/red.elevated.fng.debug.ImmersiveActivity --ez keyboard true >/dev/null; sleep 3
+    $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity --ez keyboard true >/dev/null; sleep 3
     read -r w h < <(wh)
     quiet "side swipe on the keyboard" 2 $((h-250)) 200 $((h-250)) 120
     expect 'left: action 2' "side swipe above the keyboard" 2 $((h/2-150)) 200 $((h/2-150)) 120
