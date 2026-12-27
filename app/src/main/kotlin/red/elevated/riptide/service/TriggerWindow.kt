@@ -48,6 +48,8 @@ class TriggerWindow(
     var frame: Frame = Frame(edge, Box(0, 0, 1, 1), false)
         private set
     private var touchable = true
+    private var originX = 0
+    private var originY = 0
     private var added = false
     private var pointerId = -1
     private var lastEvent = 0L
@@ -118,8 +120,8 @@ class TriggerWindow(
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.START
-        x = frame.box.left
-        y = frame.box.top
+        x = frame.box.left - originX
+        y = frame.box.top - originY
         edgeToEdge()
         title = "Riptide trigger ${edge.name.lowercase()}"
     }
@@ -128,12 +130,14 @@ class TriggerWindow(
      * Places the strip. Returns false when the window manager refuses, which the caller retries.
      * A size or place change only reaches touches that begin after it.
      */
-    fun apply(trigger: Trigger, frame: Frame, touchable: Boolean, debug: Boolean): Boolean {
-        val signature = listOf(frame, touchable, trigger.slots.size, trigger.opacity, debug)
+    fun apply(trigger: Trigger, frame: Frame, screen: Screen, touchable: Boolean, debug: Boolean): Boolean {
+        val signature = listOf(frame, screen.originX, screen.originY, touchable, trigger.slots.size, trigger.opacity, debug)
         val same = signature == applied && isAttached
         applied = signature
         this.frame = frame
         this.touchable = touchable
+        originX = screen.originX
+        originY = screen.originY
         recognizer.trigger = trigger
         recognizer.frame = frame
         if (same) return true

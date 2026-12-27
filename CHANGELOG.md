@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.3-alpha
+
+Fixes for a phone on its side.
+
+- Fixed: on the first swipe after the screen had turned, the animation came out of the middle of the picture instead
+  of its edge, or did not show at all.
+- **The side strips reach over the whole short edge in landscape.** They took 60 % of it, as in the original app, which
+  left the middle, where the thumbs are, without a strip. A strip now keeps the length it has upright, as far as the
+  edge goes.
+- If an action turns the screen, such as Back out of a video, what is left of the animation is no longer drawn in the
+  turned picture.
+- Fixed on Android 10: with the navigation bar on the left, the strips and the animation were off by its width and the
+  right strip lay outside the screen.
+
 ## 0.0.2-alpha
 
 More ways to make it yours, after the first days on a phone.

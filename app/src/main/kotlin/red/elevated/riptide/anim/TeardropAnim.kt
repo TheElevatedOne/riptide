@@ -87,7 +87,7 @@ class TeardropAnim(springs: SpringSystem, density: Float, spec: AnimSpec) : TipA
         val inset = -dp(4f)
         val cx: Float
         val cy: Float
-        val layer = canvas.saveLayerAlpha(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat(), Color.alpha(color))
+        val layer = canvas.saveLayerAlpha(null, Color.alpha(color))
         when (edge) {
             Edge.LEFT -> {
                 val tip = tipX.value.toInt().toFloat()

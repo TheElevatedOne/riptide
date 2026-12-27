@@ -29,6 +29,12 @@ data class Screen(
     val navBarVisible: Boolean = true,
     /** The display row the keyboard starts at, or [height] while none shows. */
     val keyboardTop: Int = height,
+    /**
+     * The display pixel windows are placed from: always the corner, but on Android 10 the end of a navigation bar on
+     * the left.
+     */
+    val originX: Int = 0,
+    val originY: Int = 0,
 ) {
     val landscape: Boolean get() = width > height
 
@@ -39,6 +45,10 @@ data class Screen(
         /** Android 10 only: whether an app has hidden the status bar, which the service is told by a listener there. */
         @Volatile
         var legacyFullscreen = false
+
+        /** Android 10 only: [originX] and [originY], which the service reads off a window it placed at 0, 0. */
+        @Volatile
+        var legacyOrigin = Point()
 
         /** The display's full size in pixels, as it is turned now. */
         fun size(wm: WindowManager): Point {
@@ -71,6 +81,8 @@ data class Screen(
                 navBottom = nav,
                 statusBarVisible = !legacyFullscreen,
                 keyboardTop = if (keyboard > 0) (size.y - keyboard).coerceAtLeast(0) else size.y,
+                originX = legacyOrigin.x,
+                originY = legacyOrigin.y,
             )
         }
 

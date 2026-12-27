@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Swipes on a running emulator and checks in the log that Riptide ran the right action.
-# Usage: tools/emu-test.sh [serial] [all|stress]
+# Usage: tools/emu-test.sh [serial] [all|shape|stress]
+#   all     every trigger upright, on its side, over a keyboard, after sleep
+#   shape   where the animation is drawn on the first swipe after the display turned (needs python3 with PIL)
+#   stress  many turns with every trigger swiped after each
 # Needs the debug build with the accessibility service and gestures switched on, and three-button navigation
 # (cmd overlay enable com.android.internal.systemui.navbar.threebutton): with Android's own gesture navigation the
 # system takes every swipe from the bottom edge for itself.
@@ -58,6 +61,31 @@ edges() {
         case "$(rot)" in 90|270) quiet "$tag top" $((w/2)) 2 $((w/2)) 220 120 ;; esac ;;
     esac
 }
+# Turns the display and keeps it there; Android 10 has the older names of the two commands.
+turn() { $ADB shell "wm user-rotation lock $1 >/dev/null 2>&1 || wm set-user-rotation lock $1" >/dev/null 2>&1; }
+hold_turns() {
+    local new=$1 old=$1
+    [ "$new" = enabled ] || new=default
+    $ADB shell "wm fixed-to-user-rotation $new >/dev/null 2>&1 || wm set-fix-to-user-rotation $old" >/dev/null 2>&1
+}
+# held <edge> <name>: swipes in, holds, and looks at the picture: the shape has to hang on that edge. The finger goes
+# back to the edge before it lifts, so that no action runs and the screen under test stays.
+held() {
+    local edge=$1 name=$2 w h x y dx=0 dy=0 shot wrong
+    read -r w h < <(wh)
+    case $edge in
+    left) x=2; y=$((h*2/3)); dx=1 ;;
+    right) x=$((w-3)); y=$((h*2/3)); dx=-1 ;;
+    bottom) x=$((w/2)); y=$((h-3)); dy=-1 ;;
+    esac
+    shot=$(mktemp)
+    $ADB shell "input motionevent DOWN $x $y; input motionevent MOVE $((x+dx*70)) $((y+dy*70)); input motionevent MOVE $((x+dx*250)) $((y+dy*250)); sleep 0.6"
+    $ADB exec-out screencap > "$shot"
+    $ADB shell "input motionevent MOVE $x $y; input motionevent UP $x $y"
+    if wrong=$(python3 -I "$(dirname "$0")/shape-check.py" "$shot" "$edge" "$x" "$y" 2>&1); then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $name: $wrong"; fi
+    [ -n "${KEEP:-}" ] && cp "$shot" "$KEEP/$(echo "$name" | tr ' ' '-').raw"
+    rm -f "$shot"
+}
 fullscreen() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity >/dev/null; sleep 2; }
 landscape() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity --ez landscape true >/dev/null; sleep 3; }
 home() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.MainActivity >/dev/null; sleep 1.2; }
@@ -81,6 +109,11 @@ all)
     PREP=fullscreen edges fullscreen
     echo "-- fullscreen landscape"
     PREP=landscape edges landscape
+    # The side strips reach over the whole short edge there, also where the thumbs are.
+    landscape; read -r w h < <(wh)
+    expect 'left: action 2' "landscape left, upper part" 2 $((h/3)) 200 $((h/3)) 120
+    landscape
+    expect 'right: action 2' "landscape right, middle" $((w-3)) $((h*42/100)) $((w-200)) $((h*42/100)) 120
     home; sleep 2
     edges "portrait again"
 
@@ -95,18 +128,30 @@ all)
     $ADB shell input keyevent SLEEP; sleep 2; $ADB shell input keyevent WAKEUP; sleep 1; $ADB shell wm dismiss-keyguard; sleep 2
     home; edges "after sleep"
     ;;
+shape)
+    # The layer the shape is drawn on is hidden between swipes, so it only learns of a turn when the next swipe shows
+    # it. Every check is therefore the first swipe after a turn.
+    $ADB logcat -c; hold_turns enabled; turn 0; fullscreen
+    for edge in ${EDGES:-right bottom left}; do
+        for t in 1 0 3 2; do
+            turn $t; sleep 1.8
+            held "$edge" "$edge shape after turning to $t"
+        done
+        held "$edge" "$edge shape without a turn"
+    done
+    turn 0; hold_turns disabled
+    ;;
 stress)
     # Many swipes with turns of the display in between: every one has to run.
     $ADB logcat -c; home
     # Hold the display at each turn, also over the home screen, which would turn it back upright.
-    $ADB shell wm fixed-to-user-rotation enabled
+    hold_turns enabled
     for i in $(seq 1 "${N:-40}"); do
-        $ADB shell wm user-rotation lock $((i % 4)); sleep 2
+        turn $((i % 4)); sleep 2
         # Fullscreen, as in a game or a video: outside it Android takes a swipe from the top edge for its shade.
         PREP=fullscreen SETTLE=0.6 edges "turn $((i % 4)) round $i"
     done
-    $ADB shell wm user-rotation lock 0
-    $ADB shell wm fixed-to-user-rotation default
+    turn 0; hold_turns disabled
     ;;
 esac
 echo "passed $pass, failed $fail"

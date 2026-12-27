@@ -15,8 +15,8 @@ android {
         applicationId = "red.elevated.riptide"
         minSdk = 29 // Android 10: the first with gesture exclusion for the strips
         targetSdk = sdk
-        versionCode = 2 // major * 10000 + minor * 100 + patch
-        versionName = "0.0.2-alpha"
+        versionCode = 3 // major * 10000 + minor * 100 + patch
+        versionName = "0.0.3-alpha"
     }
 
     // The release key: RIPTIDE_KEYSTORE and its passwords, else the file ~/.android/riptide/release.properties

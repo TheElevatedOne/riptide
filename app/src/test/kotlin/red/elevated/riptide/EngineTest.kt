@@ -20,6 +20,7 @@ import red.elevated.riptide.data.CustomIcon
 import red.elevated.riptide.data.Look
 import red.elevated.riptide.data.Slot
 import red.elevated.riptide.data.Trigger
+import red.elevated.riptide.gesture.Box
 import red.elevated.riptide.gesture.Geometry
 import red.elevated.riptide.service.AppHistory
 
@@ -94,6 +95,29 @@ class EngineTest {
             val b = Geometry.frame(w, h, rotation, Trigger.default(edge), rotate, 3f).box
             assertTrue("$rotation $rotate $edge $b", b.left >= 0 && b.top >= 0 && b.right <= w && b.bottom <= h && b.width > 0 && b.height > 0)
         }
+    }
+
+    @Test fun sideStripsKeepTheirLengthWhenTheScreenTurns() {
+        val d = 3f
+        val margin = 48 * 3
+        val upright = Geometry.frame(1080, 2400, 0, Trigger.default(Edge.RIGHT), true, d).box
+        // The default is longer than the short edge, so it takes all of it but the margins.
+        for (rotation in listOf(1, 3)) {
+            val box = Geometry.frame(2400, 1080, rotation, Trigger.default(Edge.RIGHT), true, d).box
+            assertEquals(Box(2400 - 36, margin, 2400, 1080 - margin), box)
+        }
+        // A short one keeps its length and its place at the lower end.
+        val short = Trigger.default(Edge.LEFT).copy(size = 20)
+        val length = Geometry.frame(1080, 2400, 0, short, true, d).box.height
+        val turned = Geometry.frame(2400, 1080, 1, short, true, d).box
+        assertEquals(length, turned.height)
+        assertEquals(1080 - margin, turned.bottom)
+        // Upside down is upright, and with a keyboard up it still ends above it.
+        assertEquals(upright, Geometry.frame(1080, 2400, 2, Trigger.default(Edge.RIGHT), true, d).box)
+        val typing = Geometry.frame(2400, 1080, 1, Trigger.default(Edge.LEFT), true, d, keyboardTop = 500).box
+        assertTrue("$typing", typing.top >= margin && typing.bottom <= 500 && typing.height > 0)
+        // Strips that stay on the phone's own edges are laid out as before.
+        assertEquals(upright.height, Geometry.frame(2400, 1080, 1, Trigger.default(Edge.RIGHT), false, d).box.width)
     }
 
     @Test fun settingsSurviveJson() {

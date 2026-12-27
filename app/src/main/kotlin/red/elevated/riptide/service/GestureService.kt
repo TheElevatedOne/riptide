@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.drawable.Drawable
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -216,9 +217,8 @@ class GestureService : AccessibilityService() {
         }
         checkLock()
         scheduleRefresh(60)
-        // And once more when the new window has settled: a keyboard is still sliding in at the first look.
-        handler.removeCallbacks(lateRefresh)
-        handler.postDelayed(lateRefresh, 500)
+        // A keyboard is still sliding in at the first look.
+        refreshLater()
     }
 
     // ---- settings ----
@@ -261,6 +261,12 @@ class GestureService : AccessibilityService() {
 
     // ---- windows ----
 
+    /** Once more when what is changing now has settled. */
+    private fun refreshLater() {
+        handler.removeCallbacks(lateRefresh)
+        handler.postDelayed(lateRefresh, SETTLE_MS)
+    }
+
     private fun scheduleRefresh(delay: Long) {
         handler.removeCallbacks(refreshRun)
         handler.postDelayed(refreshRun, delay)
@@ -277,6 +283,7 @@ class GestureService : AccessibilityService() {
         refreshWaiting = false
         stale = false
         val s = try {
+            if (Build.VERSION.SDK_INT < 30) readLegacyOrigin()
             Screen.read(this, wm)
         } catch (e: RuntimeException) {
             Journal.add("could not read the display ($why)", e)
@@ -306,11 +313,12 @@ class GestureService : AccessibilityService() {
             val w = windows.getOrPut(trigger.edge) { TriggerWindow(this, wm, trigger.edge, Output(trigger.edge), ::onTouchState) }
             w.recognizer.rotation = s.rotation
             w.recognizer.holdMs = config.holdMs.toLong()
-            if (w.apply(trigger, frame, paused == null && !replaying, config.showTriggers)) strips[trigger.edge] = frame.box else ok = false
+            if (w.apply(trigger, frame, s, paused == null && !replaying, config.showTriggers)) strips[trigger.edge] = frame.box else ok = false
         }
         for (edge in Edge.entries) {
             if (config.triggers.none { it.edge == edge }) windows.remove(edge)?.remove()
         }
+        anim.place(s)
         if (!anim.attach()) ok = false
         if (probe == null) addProbe()
         if (!installed && ok) Journal.add("strips on: ${strips.keys.joinToString { it.name.lowercase() }}")
@@ -374,7 +382,9 @@ class GestureService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                // As the strips have it: there the probe also shows where they are placed from.
+                (if (Build.VERSION.SDK_INT < 30) WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN else 0),
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -387,9 +397,19 @@ class GestureService : AccessibilityService() {
             v.setOnSystemUiVisibilityChangeListener { flags ->
                 Screen.legacyFullscreen = flags and View.SYSTEM_UI_FLAG_FULLSCREEN != 0
                 scheduleRefresh(0)
+                refreshLater()
             }
         }
         if (runCatching { wm.addView(v, p) }.isSuccess) probe = v
+        if (Build.VERSION.SDK_INT < 30) refreshLater()
+    }
+
+    /** The probe is placed at 0, 0; where it really lies is where Android 10 counts from. */
+    private fun readLegacyOrigin() {
+        val v = probe?.takeIf { it.isAttachedToWindow } ?: return
+        val at = IntArray(2)
+        v.getLocationOnScreen(at)
+        Screen.legacyOrigin = Point(at[0], at[1])
     }
 
     private fun onTouchAnywhere() {
@@ -402,10 +422,7 @@ class GestureService : AccessibilityService() {
             touching?.abandonTouch()
             refresh("touch")
         }
-        if (now.keyboardTop < now.height) {
-            handler.removeCallbacks(lateRefresh)
-            handler.postDelayed(lateRefresh, KEYBOARD_RECHECK_MS)
-        }
+        if (now.keyboardTop < now.height) refreshLater()
     }
 
     private fun watch() {
@@ -521,8 +538,9 @@ class GestureService : AccessibilityService() {
             r.needsConfirm = config.confirmInFullscreen && runCatching { Screen.read(this@GestureService, wm).fullscreen }.getOrDefault(false)
         }
 
-        override fun onStart(edge: Edge, anchorX: Int, anchorY: Int, x: Float, y: Float) =
-            anim.start(triggerEdge, edge, anchorX, anchorY, x, y)
+        override fun onStart(edge: Edge, anchorX: Int, anchorY: Int, x: Float, y: Float) {
+            anim.start(screen ?: return, triggerEdge, edge, anchorX, anchorY, x, y)
+        }
 
         override fun onMove(anchorX: Int?, anchorY: Int?, x: Float, y: Float) = anim.move(anchorX, anchorY, x, y)
 
@@ -560,7 +578,7 @@ class GestureService : AccessibilityService() {
         /** A navigation bar this high or higher has buttons; the gesture handle's is lower. */
         private const val BUTTON_BAR_DP = 40
         private const val STUCK_MS = 15_000L
-        private const val KEYBOARD_RECHECK_MS = 500L
+        private const val SETTLE_MS = 500L
 
         private val runningFlow = MutableStateFlow(false)
         private val statusFlow = MutableStateFlow<ServiceStatus?>(null)

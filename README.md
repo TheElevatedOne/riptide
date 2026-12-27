@@ -46,7 +46,7 @@ navigation bar hidden on Xiaomi phones (HyperOS, MIUI) that only offer gestures 
 - **Your icons** – 6 icon sets (Rounded, Outlined, Sharp, Filled, Two-tone, Classic buttons), and any action can
   show a picture of your own instead.
 - **Turns with the screen** – left stays the left of the picture in landscape, so the long upper edge of a video
-  has no trigger on it.
+  has no trigger on it. The side strips keep their length, which there covers the whole short edge.
 - **Made for Android 17 and HyperOS** – the strips are never removed (HyperOS freezes an app without a window), come
   back by themselves after the system drops them, and move with the screen and the keyboard.
 - **Material 3** – dynamic colours, light, dark and black themes, a quick settings tile, three app icons.
@@ -195,7 +195,8 @@ The release APK is signed with your machine's debug key. To use your own, set `R
 `RIPTIDE_KEYSTORE_PASSWORD`, `RIPTIDE_KEY_ALIAS` and `RIPTIDE_KEY_PASSWORD`, or put `storeFile`, `storePassword`, `keyAlias` and
 `keyPassword` in `~/.android/riptide/release.properties`.
 
-`tools/emu-test.sh` swipes on a running emulator with the debug build and checks that each action ran.
+`tools/emu-test.sh` swipes on a running emulator with the debug build and checks that each action ran, and with
+`shape` that the animation hangs on the right edge after the screen has turned (needs Python with Pillow).
 `tools/make-icons.py` draws the three launcher icons and writes every icon file from that one description.
 `tools/ui.sh` has helpers for tapping the app's screens on an emulator by their text.
 

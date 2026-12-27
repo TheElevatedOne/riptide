@@ -24,7 +24,10 @@ object Geometry {
     private const val MARGIN_ALONG_DP = 48
 
     /**
-     * The original app's layout rules.
+     * The original app's layout rules, but for one: a side strip that turns with the screen keeps the length it has
+     * upright, as far as the edge goes. The original took the same share of an edge less than half as long, which left
+     * the middle of it, where a thumb swipes in landscape, without a strip.
+     *
      * [rotation] is Surface.ROTATION_*, [keyboardTop] the display row where the keyboard begins (or the display
      * height), which strips on the left and right stop above.
      */
@@ -51,7 +54,8 @@ object Geometry {
 
         val available = if (side) h - (if (physical) 0 else max(0, displayH - keyboardTop)) else w
         val usable = if (side) min(available, maxH) - marginY * 2 else min(w, maxW) - marginX * 2
-        val length = max(thick, usable * trigger.size / 100)
+        val whole = if (side && landscape && !physical) maxH - marginY * 2 else usable
+        val length = max(thick, min(usable, whole * trigger.size / 100))
         val room = if (side) max(0, available - marginY * 2 - length) else max(0, w - marginX * 2 - length)
         val start = (if (side) marginY else marginX) + room * trigger.location / 100
 

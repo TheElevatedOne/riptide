@@ -3,6 +3,7 @@ package red.elevated.riptide.service
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.Gravity
@@ -30,9 +31,16 @@ class AnimWindow(private val context: Context, private val wm: WindowManager) {
     private var drawing = false
     private var attached = false
 
+    /** Android 10 leaves the navigation bar out of a window that asks for all there is, so there the place is given. */
+    private var legacyPlace: Rect? = null
+
     private val view = object : View(context) {
         override fun onDraw(canvas: Canvas) {
-            if (drawing) current?.draw(canvas)
+            val r = current ?: return
+            if (!drawing) return
+            // The display turned under the swipe, which may be the swipe's own doing: Back out of a video in landscape.
+            // The edge the shape hangs on is gone, and anywhere else it would stand in the middle of the picture.
+            if ((width > height) == (r.width > r.height)) r.draw(canvas)
         }
     }
 
@@ -53,6 +61,21 @@ class AnimWindow(private val context: Context, private val wm: WindowManager) {
         gravity = Gravity.TOP or Gravity.START
         edgeToEdge()
         title = "Riptide animation"
+        legacyPlace?.let {
+            width = it.width()
+            height = it.height()
+            x = it.left
+            y = it.top
+        }
+    }
+
+    /** Covers the display as it is now; from Android 11 on the window does so by itself. */
+    fun place(screen: Screen) {
+        if (Build.VERSION.SDK_INT >= 30) return
+        val place = Rect(0, 0, screen.width, screen.height).apply { offset(-screen.originX, -screen.originY) }
+        if (place == legacyPlace) return
+        legacyPlace = place
+        if (isAttached) runCatching { wm.updateViewLayout(view, params()) }
     }
 
     /** Returns false when the window manager refuses. */
@@ -89,16 +112,20 @@ class AnimWindow(private val context: Context, private val wm: WindowManager) {
         view.visibility = View.INVISIBLE
     }
 
-    /** [triggerEdge] picks the style (sides or bottom), [edge] is where on the display it is drawn. */
-    fun start(triggerEdge: Edge, edge: Edge, anchorX: Int, anchorY: Int, x: Float, y: Float) {
+    /**
+     * [screen] is the display the strips are laid out for, [triggerEdge] picks the style (sides or bottom) and [edge]
+     * is where on the display it is drawn.
+     *
+     * The size must not come from the view: while hidden it is not told that the display turned, so on the first swipe
+     * after a turn it still has the old size and the shape would hang on an edge in the middle of the picture.
+     */
+    fun start(screen: Screen, triggerEdge: Edge, edge: Edge, anchorX: Int, anchorY: Int, x: Float, y: Float) {
         if (!isAttached && !attach()) return
         val r = if (triggerEdge.vertical) sides else bottom
         current = r
         view.visibility = View.VISIBLE
-        val w = view.width.takeIf { it > 0 } ?: Screen.size(wm).x
-        val h = view.height.takeIf { it > 0 } ?: Screen.size(wm).y
-        r.width = w
-        r.height = h
+        r.width = screen.width
+        r.height = screen.height
         r.edge = edge
         r.touch.set(x, y)
         r.anchor.set(anchorX, anchorY)
