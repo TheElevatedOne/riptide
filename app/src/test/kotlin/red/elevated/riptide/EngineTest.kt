@@ -5,13 +5,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import red.elevated.riptide.action.Action
+import red.elevated.riptide.action.IconSet
+import red.elevated.riptide.anim.AnimSpec
 import red.elevated.riptide.anim.AnimStyle
 import red.elevated.riptide.anim.Edge
 import red.elevated.riptide.anim.Spring
 import red.elevated.riptide.anim.SpringConfig
 import red.elevated.riptide.anim.SpringListener
 import red.elevated.riptide.anim.SpringSystem
+import red.elevated.riptide.data.ActionRef
 import red.elevated.riptide.data.Config
+import red.elevated.riptide.data.CustomIcon
+import red.elevated.riptide.data.Look
+import red.elevated.riptide.data.Slot
 import red.elevated.riptide.data.Trigger
 import red.elevated.riptide.gesture.Geometry
 import red.elevated.riptide.service.AppHistory
@@ -90,9 +97,70 @@ class EngineTest {
     }
 
     @Test fun settingsSurviveJson() {
-        val c = Config(enabled = true, animSides = AnimStyle.TEARDROP, pausedApps = setOf("a.b"), holdMs = 200)
+        val c = Config(
+            enabled = true, sides = Look(AnimStyle.TEARDROP, 55, 180, 140), bottom = Look(AnimStyle.RING, 100, 60, 90),
+            speed = 150, bounce = 12, completeShape = false, opacity = 70, showIcons = false, iconSet = IconSet.CLASSIC,
+            customIcons = mapOf("2" to CustomIcon("0123456789abcdef.png", tint = true), "14:a.b/a.b.Main" to CustomIcon("x_1-2.png")),
+            pausedApps = setOf("a.b"), holdMs = 200,
+        )
         assertEquals(c, Config.of(JSONObject(c.toJson().toString())))
         assertEquals(Config(), Config.of(JSONObject("{}")))
+    }
+
+    @Test fun oldSizeBecomesLengthDepthAndIcon() {
+        // 0.0.1 stored a style and one size per group of edges.
+        val c = Config.of(JSONObject("""{"animSides":2,"scaleSides":120,"animBottom":1,"scaleBottom":80}"""))
+        assertEquals(Look(AnimStyle.BUBBLE, length = 90, depth = 150, icon = 150), c.sides)
+        assertEquals(Look(AnimStyle.FLUID, length = 60, depth = 100, icon = 100), c.bottom)
+        // A size left at its old default takes the new defaults, with the style kept.
+        val untouched = Config.of(JSONObject("""{"animSides":4,"scaleSides":70,"animBottom":1}"""))
+        assertEquals(Config().sides.copy(style = AnimStyle.TEARDROP), untouched.sides)
+        assertEquals(Config().bottom, untouched.bottom)
+        // Out of range values are pulled in, and a style this version does not know shows nothing.
+        val odd = Config.of(JSONObject("""{"sides":{"style":99,"length":5,"depth":900,"icon":-3}}"""))
+        assertEquals(Look(AnimStyle.NONE, Look.LENGTH.first, Look.DEPTH.last, Look.ICON.first), odd.sides)
+    }
+
+    @Test fun triggersTurnWithTheScreenAfterVersionOne() {
+        // What 0.0.1 wrote: its default, which was not a choice.
+        assertTrue(Config.of(JSONObject("""{"version":1,"rotateTriggers":false}""")).rotateTriggers)
+        assertTrue(Config.of(JSONObject("""{"rotateTriggers":false}""")).rotateTriggers)
+        // From version 2 on the stored value is the user's.
+        val off = Config(rotateTriggers = false)
+        assertEquals(off, Config.of(JSONObject(off.toJson().toString())))
+        assertTrue(Config().rotateTriggers)
+    }
+
+    @Test fun iconFileNamesFromABackupAreChecked() {
+        val json = JSONObject("""{"customIcons":{"1":{"file":"../../x.png"},"2":{"file":"ok_1.png","tint":true},"3":{"file":"a.jpg"},"4":"no"}}""")
+        assertEquals(mapOf("2" to CustomIcon("ok_1.png", true)), Config.of(json).customIcons)
+    }
+
+    @Test fun actionsInUseAreListedOnce() {
+        val back = ActionRef(Action.BACK)
+        val app = ActionRef(Action.APP, "a.b/a.b.Main")
+        val c = Config(triggers = listOf(
+            Trigger(Edge.LEFT, slots = listOf(Slot(back, app))),
+            Trigger(Edge.RIGHT, slots = listOf(Slot(back)), alongStart = app),
+            Trigger(Edge.BOTTOM, enabled = false, slots = listOf(Slot(ActionRef(Action.HOME)))),
+        ))
+        assertEquals(listOf(back, app), c.actionsInUse())
+        assertEquals("14:a.b/a.b.Main", app.iconKey)
+        assertEquals("2", back.iconKey)
+    }
+
+    @Test fun specCarriesSizesAndOpacity() {
+        val c = Config(opacity = 50, speed = 200, bounce = 4)
+        val s = c.spec(Look(AnimStyle.PILL, 50, 200, 150), 0xFF102030.toInt(), -1)
+        assertEquals(0.5f, s.length, 0f)
+        assertEquals(2f, s.depth, 0f)
+        assertEquals(1.5f, s.icon, 0f)
+        assertEquals(0x7F102030, s.color)
+        assertEquals(2f, s.speed, 0f)
+        // The user's bounce replaces the style's own, and the speed scales it.
+        val own = AnimSpec().spring(7.0, 10.0)
+        val set = s.spring(7.0, 10.0)
+        assertTrue(set.tension > own.tension)
     }
 
     @Test fun previousAppWalksBackAndForth() {

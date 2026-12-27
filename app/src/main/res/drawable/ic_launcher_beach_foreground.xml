@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make-icons.py. Change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#8A5A14" android:pathData="M51.60 62.76v-6.00h4.80v6.00c0.00 0.66 0.54 1.20 1.20 1.20h3.60c0.66 0.00 1.20 -0.54 1.20 -1.20v-8.40h2.04c0.55 0.00 0.82 -0.68 0.40 -1.04L54.80 44.28c-0.46 -0.41 -1.15 -0.41 -1.61 0.00l-10.03 9.04c-0.41 0.36 -0.16 1.04 0.40 1.04H45.60v8.40c0.00 0.66 0.54 1.20 1.20 1.20h3.60c0.66 0.00 1.20 -0.54 1.20 -1.20Z" />
+    <path android:fillColor="#4FC3F7" android:fillAlpha="0.28" android:pathData="M0,108 L0,70 C14,70 22,66 32,58 C42,50 52,44 64,44 C80,44 88,60 108,62 L108,108 Z" />
+    <path android:pathData="M0,108 L0,78 C8,78 13,77 18,73 C32,62 36,36 54,36 C72,36 76,62 90,73 C95,77 100,78 108,78 L108,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="36" android:endX="54" android:endY="92" android:startColor="#664FC3F7" android:endColor="#E60277BD" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#8A5A14" android:fillAlpha="0.5" android:pathData="M51.60 62.76v-6.00h4.80v6.00c0.00 0.66 0.54 1.20 1.20 1.20h3.60c0.66 0.00 1.20 -0.54 1.20 -1.20v-8.40h2.04c0.55 0.00 0.82 -0.68 0.40 -1.04L54.80 44.28c-0.46 -0.41 -1.15 -0.41 -1.61 0.00l-10.03 9.04c-0.41 0.36 -0.16 1.04 0.40 1.04H45.60v8.40c0.00 0.66 0.54 1.20 1.20 1.20h3.60c0.66 0.00 1.20 -0.54 1.20 -1.20Z" />
+</vector>

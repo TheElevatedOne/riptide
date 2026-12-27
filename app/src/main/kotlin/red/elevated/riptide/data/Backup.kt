@@ -3,6 +3,7 @@ package red.elevated.riptide.data
 import android.content.Context
 import android.net.Uri
 import org.json.JSONObject
+import red.elevated.riptide.action.ActionIcons
 import red.elevated.riptide.anim.AnimStyle
 import java.util.zip.ZipInputStream
 
@@ -15,7 +16,9 @@ object Backup {
 
     fun export(context: Context, uri: Uri): Boolean = runCatching {
         context.contentResolver.openOutputStream(uri, "wt")!!.use {
-            it.write(Prefs.config.value.toJson().put("format", "riptide").put("version", 1).toString(2).toByteArray())
+            val config = Prefs.config.value
+            val json = config.toJson().put("format", "riptide").put("version", 1).put("iconFiles", ActionIcons.export(context, config))
+            it.write(json.toString(2).toByteArray())
         }
     }.isSuccess
 
@@ -34,7 +37,10 @@ object Backup {
         }
         if (!json.has("triggers")) return Result.FAILED
         // Whether gestures are on stays as it is: a file should not switch them.
-        Prefs.replace(Config.of(json).copy(enabled = Prefs.config.value.enabled))
+        val config = Config.of(json).copy(enabled = Prefs.config.value.enabled)
+        ActionIcons.restore(context, json.optJSONObject("iconFiles"))
+        Prefs.replace(config)
+        ActionIcons.prune(context, config)
         Result.OK
     }.getOrDefault(Result.FAILED)
 
@@ -52,13 +58,15 @@ object Backup {
      * settings one to one.
      */
     fun fromOriginal(o: JSONObject, base: Config): Config {
-        fun style(key: String, fallback: AnimStyle) = if (o.has(key)) AnimStyle.of(o.optInt(key, fallback.id)) else fallback
+        // The original's styles are 1 to 5 and its one size ran from 50 to 120.
+        fun look(style: String, scale: String, fallback: Look): Look {
+            val s = if (o.has(style)) AnimStyle.of(o.optInt(style, fallback.style.id).takeIf { it in 1..5 } ?: 3) else fallback.style
+            return if (o.has(scale)) Look.ofScale(s, o.optInt(scale, 100).coerceIn(50, 120)) else fallback.copy(style = s)
+        }
         val paused = o.optString("pause_selected_apps", "").split(',', ';', ' ', '|', '\n').filter { it.contains('.') }.toSet()
         return base.copy(
-            animSides = style("anim_sides", base.animSides),
-            animBottom = style("anim_bottom", base.animBottom),
-            scaleSides = o.optInt("scale_vert", base.scaleSides).coerceIn(50, 120),
-            scaleBottom = o.optInt("scale_hoz", base.scaleBottom).coerceIn(50, 120),
+            sides = look("anim_sides", "scale_vert", base.sides),
+            bottom = look("anim_bottom", "scale_hoz", base.bottom),
             color = if (o.has("primary_color")) o.optInt("primary_color") or 0xFF000000.toInt() else base.color,
             iconColor = if (o.has("accent_color")) o.optInt("accent_color") or 0xFF000000.toInt() else base.iconColor,
             systemColors = if (o.has("primary_color") || o.has("accent_color")) false else base.systemColors,

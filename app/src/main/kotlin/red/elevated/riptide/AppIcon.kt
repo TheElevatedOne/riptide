@@ -9,24 +9,26 @@ import red.elevated.riptide.data.Prefs
 import red.elevated.riptide.log.Journal
 
 /**
- * The launcher icon is chosen by which of the two entries in the manifest is enabled: both open the same screen
+ * The launcher icon is chosen by which of the three entries in the manifest is enabled: all open the same screen
  * and differ in the icon alone.
  */
 object AppIcon {
     private const val LIGHT = "red.elevated.riptide.IconLight"
     private const val TEAL = "red.elevated.riptide.IconTeal"
+    private const val BEACH = "red.elevated.riptide.IconBeach"
 
     fun apply(context: Context, choice: IconChoice = Prefs.config.value.icon) {
         val app = context.applicationContext
         val night = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val teal = when (choice) {
-            IconChoice.LIGHT -> false
-            IconChoice.TEAL -> true
-            IconChoice.AUTO -> night
+        val wanted = when (choice) {
+            IconChoice.LIGHT -> LIGHT
+            IconChoice.TEAL -> TEAL
+            IconChoice.BEACH -> BEACH
+            IconChoice.AUTO -> if (night) TEAL else LIGHT
         }
-        // The new one on before the old one off, so the app is never without an entry.
-        set(app, if (teal) TEAL else LIGHT, true)
-        set(app, if (teal) LIGHT else TEAL, false)
+        // The new one on before the old ones off, so the app is never without an entry.
+        set(app, wanted, true)
+        for (other in arrayOf(LIGHT, TEAL, BEACH)) if (other != wanted) set(app, other, false)
     }
 
     private fun set(context: Context, name: String, on: Boolean) {

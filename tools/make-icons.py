@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Draws Riptide's two launcher icons from one description and writes every file made from them.
+"""Draws Riptide's three launcher icons from one description and writes every file made from them.
 
-  default  light background, teal waves, white Home   (ic_launcher)
-  alt      teal background, white waves, teal Home    (ic_launcher_alt)
+  default  light background, teal waves, white Home                     (ic_launcher, "Light")
+  alt      teal background, white waves, teal Home                      (ic_launcher_alt, "Dark")
+  beach    sand, a Home carved into it, and a blue wave lying over it    (ic_launcher_beach, "Beach")
 
 Written: the adaptive icon layers as vector drawables, the PNG icons for everything that cannot show an adaptive
 icon, the quick settings tile, and the pictures in docs/. There is no themed (one-colour) layer on purpose: the
-icon is meant to look like one of these two.
+icon is meant to look like one of these three.
 Needs Python with Pillow and rsvg-convert. Usage: tools/make-icons.py
 """
 import re
@@ -30,6 +31,12 @@ HOME_24 = ('M10 19v-5h4v5c0 .55.45 1 1 1h3c.55 0 1-.45 1-1v-7h1.7c.46 0 .68-.57.
 
 TEAL_LIGHT, TEAL, TEAL_DARK, MINT, WHITE = '#26A69A', '#00796B', '#00695C', '#E0F2F1', '#FFFFFF'
 BACK_ALPHA = 0.32
+# The beach: dry sand, the darker sand of what is carved into it, and the sea, which lets the carving show through.
+SAND_LIGHT, SAND, CARVED = '#F8E7B9', '#EBCB86', '#8A5A14'
+SEA_LIGHT, SEA_DARK = '#4FC3F7', '#0277BD'
+# Shallow and clear at the crest, deep further down. The carving is drawn under the water and once more, faintly,
+# over it, so that it stays the darker sand it is and is still seen to lie under the wave.
+SEA_TOP_ALPHA, SEA_DEEP_ALPHA, SEA_BACK_ALPHA, CARVED_OVER_ALPHA = 0.4, 0.9, 0.28, 0.5
 
 
 def place(path, scale, cx, cy, ox=12.0, oy=11.7):
@@ -70,8 +77,14 @@ def flat(color, d, alpha=None, even_odd=False):
     return f'    <path android:fillColor="{color}"{a}{e} android:pathData="{d}" />\n'
 
 
-def shaded(d, a, b, x0, y0, x1, y1):
-    return (f'    <path android:pathData="{d}">\n        <aapt:attr name="android:fillColor">\n'
+def argb(color, alpha):
+    """#RRGGBB and an opacity as Android's #AARRGGBB."""
+    return f'#{round(alpha * 255):02X}{color[1:]}'
+
+
+def shaded(d, a, b, x0, y0, x1, y1, alpha=None):
+    f_alpha = f' android:fillAlpha="{alpha}"' if alpha is not None else ''
+    return (f'    <path{f_alpha} android:pathData="{d}">\n        <aapt:attr name="android:fillColor">\n'
             f'            <gradient android:type="linear" android:startX="{x0}" android:startY="{y0}" android:endX="{x1}" '
             f'android:endY="{y1}" android:startColor="{a}" android:endColor="{b}" />\n        </aapt:attr>\n    </path>\n')
 
@@ -84,6 +97,11 @@ DRAWABLES = {
         flat(TEAL, BACK, BACK_ALPHA) + shaded(WAVE, TEAL_LIGHT, TEAL_DARK, 18, 36, 90, 90) + flat(WHITE, HOME), aapt=True),
     'ic_launcher_alt_background': vector(shaded(FULL, TEAL_LIGHT, TEAL_DARK, 18, 18, 90, 90), aapt=True),
     'ic_launcher_alt_foreground': vector(flat(WHITE, BACK, BACK_ALPHA) + flat(WHITE, WAVE) + flat(TEAL, HOME)),
+    'ic_launcher_beach_background': vector(shaded(FULL, SAND_LIGHT, SAND, 18, 18, 90, 90), aapt=True),
+    'ic_launcher_beach_foreground': vector(
+        flat(CARVED, HOME) + flat(SEA_LIGHT, BACK, SEA_BACK_ALPHA)
+        + shaded(WAVE, argb(SEA_LIGHT, SEA_TOP_ALPHA), argb(SEA_DARK, SEA_DEEP_ALPHA), 54, 36, 54, 92)
+        + flat(CARVED, HOME, CARVED_OVER_ALPHA), aapt=True),
     # One colour, for the quick settings tile and the notification: the wave with Home left open, the middle 72 of the 108.
     'ic_tile': vector(
         '    <group android:translateX="-18" android:translateY="-18">\n    '
@@ -99,6 +117,11 @@ SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><defs>'
        f'<stop offset="0" stop-color="{TEAL_LIGHT}"/><stop offset="1" stop-color="{TEAL_DARK}"/></linearGradient>'
        '<linearGradient id="b" gradientUnits="userSpaceOnUse" x1="18" y1="18" x2="90" y2="90">'
        f'<stop offset="0" stop-color="{TEAL_LIGHT}"/><stop offset="1" stop-color="{TEAL_DARK}"/></linearGradient>'
+       '<linearGradient id="s" gradientUnits="userSpaceOnUse" x1="18" y1="18" x2="90" y2="90">'
+       f'<stop offset="0" stop-color="{SAND_LIGHT}"/><stop offset="1" stop-color="{SAND}"/></linearGradient>'
+       '<linearGradient id="o" gradientUnits="userSpaceOnUse" x1="54" y1="36" x2="54" y2="92">'
+       f'<stop offset="0" stop-color="{SEA_LIGHT}" stop-opacity="{SEA_TOP_ALPHA}"/>'
+       f'<stop offset="1" stop-color="{SEA_DARK}" stop-opacity="{SEA_DEEP_ALPHA}"/></linearGradient>'
        '<clipPath id="c"><circle cx="54" cy="54" r="36"/></clipPath></defs><g clip-path="url(#c)">{body}</g></svg>')
 
 PICTURES = {
@@ -108,6 +131,11 @@ PICTURES = {
     'ic_launcher_alt': SVG.replace('{body}', (
         f'<rect width="108" height="108" fill="url(#b)"/><path fill="{WHITE}" fill-opacity="{BACK_ALPHA}" d="{BACK}"/>'
         f'<path fill="{WHITE}" d="{WAVE}"/><path fill="{TEAL}" d="{HOME}"/>')),
+    'ic_launcher_beach': SVG.replace('{body}', (
+        f'<rect width="108" height="108" fill="url(#s)"/><path fill="{CARVED}" d="{HOME}"/>'
+        f'<path fill="{SEA_LIGHT}" fill-opacity="{SEA_BACK_ALPHA}" d="{BACK}"/>'
+        f'<path fill="url(#o)" d="{WAVE}"/>'
+        f'<path fill="{CARVED}" fill-opacity="{CARVED_OVER_ALPHA}" d="{HOME}"/>')),
 }
 
 DENSITIES = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
@@ -137,6 +165,7 @@ def main():
     (ROOT / 'docs').mkdir(exist_ok=True)
     render(PICTURES['ic_launcher'], 512, ROOT / 'docs/icon.png')
     render(PICTURES['ic_launcher_alt'], 512, ROOT / 'docs/icon-alt.png')
+    render(PICTURES['ic_launcher_beach'], 512, ROOT / 'docs/icon-beach.png')
 
 
 if __name__ == '__main__':

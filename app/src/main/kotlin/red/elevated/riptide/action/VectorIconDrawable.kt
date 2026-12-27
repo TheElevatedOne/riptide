@@ -20,11 +20,15 @@ class VectorIconDrawable(vector: ImageVector, color: Int) : Drawable() {
     private val viewportW = vector.viewportWidth
     private val viewportH = vector.viewportHeight
     private val paths = ArrayList<Path>()
+
+    /** A two-tone icon draws some of its paths fainter. */
+    private val alphas = ArrayList<Float>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         style = Paint.Style.FILL
     }
     private val baseAlpha = paint.alpha
+    private var alphaNow = baseAlpha
 
     init {
         collect(vector.root)
@@ -33,8 +37,11 @@ class VectorIconDrawable(vector: ImageVector, color: Int) : Drawable() {
     private fun collect(group: VectorGroup) {
         for (node in group) {
             when (node) {
-                is VectorPath -> paths += PathParser().addPathNodes(node.pathData).toPath().asAndroidPath().apply {
-                    fillType = if (node.pathFillType == androidx.compose.ui.graphics.PathFillType.EvenOdd) Path.FillType.EVEN_ODD else Path.FillType.WINDING
+                is VectorPath -> {
+                    paths += PathParser().addPathNodes(node.pathData).toPath().asAndroidPath().apply {
+                        fillType = if (node.pathFillType == androidx.compose.ui.graphics.PathFillType.EvenOdd) Path.FillType.EVEN_ODD else Path.FillType.WINDING
+                    }
+                    alphas += node.fillAlpha
                 }
                 is VectorGroup -> collect(node)
             }
@@ -47,12 +54,15 @@ class VectorIconDrawable(vector: ImageVector, color: Int) : Drawable() {
         canvas.save()
         canvas.translate(b.left.toFloat(), b.top.toFloat())
         canvas.scale(b.width() / viewportW, b.height() / viewportH)
-        for (p in paths) canvas.drawPath(p, paint)
+        for (i in paths.indices) {
+            paint.alpha = (alphaNow * alphas[i]).toInt()
+            canvas.drawPath(paths[i], paint)
+        }
         canvas.restore()
     }
 
     override fun setAlpha(alpha: Int) {
-        paint.alpha = baseAlpha * alpha / 255
+        alphaNow = baseAlpha * alpha / 255
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {

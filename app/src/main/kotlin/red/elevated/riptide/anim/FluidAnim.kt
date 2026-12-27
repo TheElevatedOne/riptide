@@ -1,20 +1,15 @@
 package red.elevated.riptide.anim
 
 import android.graphics.Canvas
-import kotlin.math.min
 
 /** "Fluid": a wave pulled out of the edge whose tip trails the finger sideways. */
-class FluidAnim(springs: SpringSystem, density: Float) : TipAnim(
-    springs, density,
-    SpringConfig.fromBouncinessAndSpeed(7.0, 10.0),
-    SpringConfig.fromBouncinessAndSpeed(0.0, 20.0),
-) {
+class FluidAnim(springs: SpringSystem, density: Float, spec: AnimSpec) : TipAnim(springs, density, spec, 7.0, 10.0) {
     override val stretch = 0.2f
     private val lagShare = 0.4f
 
-    override fun reach() = sized(48f, 72f)
-    private fun iconSize() = sized(32f, 48f)
-    private fun span() = sized(100f, 148f)
+    override fun reach() = deep(65f)
+    private fun span() = len(134f)
+    private fun iconFor(pull: Float) = iconBox(pull, 21.5f)
 
     override fun prepare() {
         preparePaints(0.7f)
@@ -43,7 +38,7 @@ class FluidAnim(springs: SpringSystem, density: Float) : TipAnim(
                 pt(4, x, y + half)
                 pt(5, e, (span + ay) - half)
                 pt(6, e, (ay + span).toFloat())
-                size = min(tip / 2, iconSize() / 2)
+                size = iconFor(tip.toFloat())
                 cx = (x / 2f).toInt()
                 cy = (ay + lag * 0.7f).toInt()
             }
@@ -61,7 +56,7 @@ class FluidAnim(springs: SpringSystem, density: Float) : TipAnim(
                 pt(5, e, (span + ay) - half)
                 pt(6, e, (ay + span).toFloat())
                 val h = pulled / 2
-                size = min(h.toInt(), iconSize() / 2)
+                size = iconFor(pulled)
                 cx = (width - h).toInt()
                 cy = (ay + lag * 0.7f).toInt()
             }
@@ -79,7 +74,7 @@ class FluidAnim(springs: SpringSystem, density: Float) : TipAnim(
                 pt(4, x + half, y)
                 pt(5, (span + ax) - half, e)
                 pt(6, (ax + span).toFloat(), e)
-                size = min(tip / 2, iconSize() / 2)
+                size = iconFor(tip.toFloat())
                 cx = (ax + lag * 0.7f).toInt()
                 cy = (y / 2f).toInt()
             }
@@ -97,7 +92,7 @@ class FluidAnim(springs: SpringSystem, density: Float) : TipAnim(
                 pt(5, (span + ax) - half, e)
                 pt(6, (ax + span).toFloat(), e)
                 val h = pulled / 2
-                size = min(h.toInt(), iconSize() / 2)
+                size = iconFor(pulled)
                 cx = (ax + lag * 0.7f).toInt()
                 cy = (height - h).toInt()
             }
@@ -110,16 +105,12 @@ class FluidAnim(springs: SpringSystem, density: Float) : TipAnim(
 }
 
 /** "Bubble": a rounder bump that stays where the swipe began and only grows with the finger. */
-class BubbleAnim(springs: SpringSystem, density: Float) : TipAnim(
-    springs, density,
-    SpringConfig.fromBouncinessAndSpeed(0.0, 10.0),
-    SpringConfig.fromBouncinessAndSpeed(0.0, 20.0),
-) {
+class BubbleAnim(springs: SpringSystem, density: Float, spec: AnimSpec) : TipAnim(springs, density, spec, 0.0, 10.0) {
     override val stretch = 0f
 
-    override fun reach() = sized(24f, 36f)
-    private fun iconSize() = sized(24f, 48f)
-    private fun span() = sized(90f, 164f)
+    override fun reach() = deep(33f)
+    private fun span() = len(143f)
+    private fun iconFor(pull: Float) = iconBox(pull, 20.5f)
 
     override fun prepare() {
         preparePaints(0.7f)
@@ -151,10 +142,10 @@ class BubbleAnim(springs: SpringSystem, density: Float) : TipAnim(
                 pt(6, e, (ay + span).toFloat())
                 if (left) {
                     cx = (x / 2).toInt()
-                    size = min(x.toInt() / 2, iconSize() / 2)
+                    size = iconFor(x)
                 } else {
                     cx = (width - (width - x) / 2).toInt()
-                    size = min((width - x).toInt() / 2, iconSize() / 2)
+                    size = iconFor(width - x)
                 }
                 cy = y.toInt()
             }
@@ -174,10 +165,10 @@ class BubbleAnim(springs: SpringSystem, density: Float) : TipAnim(
                 cx = x.toInt()
                 if (top) {
                     cy = (y / 2f).toInt()
-                    size = min(y / 2f, iconSize() / 2f).toInt()
+                    size = iconFor(y)
                 } else {
                     cy = (y + (height - y) / 2).toInt()
-                    size = min((height - y) / 2, iconSize() / 2f).toInt()
+                    size = iconFor(height - y)
                 }
             }
             null -> return

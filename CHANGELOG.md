@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.0.2-alpha
+
+More ways to make it yours, after the first days on a phone.
+
+- **Sizes that make sense.** The one size, which mostly made a shape longer, is now three: length along the edge,
+  depth into the screen and icon size, set apart for the sides and the bottom. A size you had changed is carried
+  over with less length and more depth; an untouched one takes the new defaults.
+- **A fast flick shows the whole shape.** A quick swipe used to be over before the shape was out, which left a thin
+  sliver. It now comes out fully before it leaves. **Look and feel → Animation** switches that off.
+- **Six new animation styles**: Pill, Circle, Ring, Spike, Glow and Ripple, next to Fluid, Bubble, Teardrop and
+  Icon only. The styles are chosen from pictures of themselves, and the preview stays in view while you set them.
+- **Speed, bounce and opacity** of the animation can be set.
+- **Icon sets**: Rounded, Outlined, Sharp, Filled, Two-tone and Classic buttons (triangle, circle, square).
+- **Your own picture for any action**, from a PNG, WebP or JPEG file, in its own colours or in the icon colour.
+  Pictures travel with the backup file. The icons can also be switched off.
+- **Triggers turn with the screen by default.** In landscape, left is the left of the picture; the long upper edge
+  of a video no longer answers with Back. **Triggers → Turn the triggers with the screen** sets it back.
+- **No notification permission needed.** The app no longer asks for it; the keep-alive service runs without it.
+- **Running in the background with Shizuku**: one tap switches battery optimisation off and sets Xiaomi's
+  autostart and start-in-background switches (not yet confirmed on a phone).
+- **A third app icon**, Beach: a Home carved into sand under a blue wave. The teal icon is now called Dark.
+- **Look and feel** is split into Animation, Icons, Colours and App icon and theme.
+- Fixed: the switch for colouring an own picture could only be hit on the switch itself.
+
 ## 0.0.1-alpha
 
 The first version: a rewrite of Fluid Navigation Gestures 2.0-beta11 in Kotlin, for Android 10 to 17. Run on Android 17 and Android 10

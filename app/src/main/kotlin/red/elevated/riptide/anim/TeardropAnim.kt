@@ -3,16 +3,13 @@ package red.elevated.riptide.anim
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import kotlin.math.min
 
 /**
  * "Teardrop": a round drop on a thin neck. When the finger lets go over an action the drop pops forward and
  * shrinks away while the neck falls back.
  */
-class TeardropAnim(springs: SpringSystem, density: Float) : TipAnim(
-    springs, density,
-    SpringConfig.fromBouncinessAndSpeed(5.0, 5.0),
-    SpringConfig.fromBouncinessAndSpeed(0.0, 20.0),
-) {
+class TeardropAnim(springs: SpringSystem, density: Float, spec: AnimSpec) : TipAnim(springs, density, spec, 5.0, 5.0) {
     override val stretch = 0.25f
     private val lagShare = 0.1f
     private val dropX = springs.createSpring()
@@ -27,13 +24,22 @@ class TeardropAnim(springs: SpringSystem, density: Float) : TipAnim(
         for (s in arrayOf(dropX, dropY)) {
             s.addListener(redraw)
             s.setCurrent(0.0)
-            s.config = SpringConfig.fromBouncinessAndSpeed(0.0, 5.0)
+            s.config = spec.copy(bounce = 0).spring(0.0, 5.0)
         }
     }
 
-    override fun reach() = sized(48f, 102f)
-    private fun drop() = (mapRange(scale, 0.5f, 1.2f, dp(40f), dp(50f)) * grow.value).toInt()
-    private fun span() = sized(156f, 192f)
+    override fun reach() = deep(87f)
+
+    /** The drop carries the icon, so the icon's size sets it; it stays smaller than the pull it hangs on. */
+    private fun drop() = (min(dp(47f) * spec.icon, reach() * 0.8f) * grow.value).toInt()
+    private fun span() = len(182f)
+
+    override fun snap() {
+        super.snap()
+        grow.setCurrent(1.0)
+        dropX.setCurrent(tipX.value)
+        dropY.setCurrent(tipY.value)
+    }
 
     override fun prepare() {
         armed = false
@@ -78,7 +84,7 @@ class TeardropAnim(springs: SpringSystem, density: Float) : TipAnim(
         val popping = dismissing && armed
         val w = width.toFloat()
         val h = height.toFloat()
-        val inset = -(dp(4f) * scale)
+        val inset = -dp(4f)
         val cx: Float
         val cy: Float
         val layer = canvas.saveLayerAlpha(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat(), Color.alpha(color))

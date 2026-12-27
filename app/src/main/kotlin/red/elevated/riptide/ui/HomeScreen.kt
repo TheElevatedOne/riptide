@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Accessibility
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Save
@@ -50,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import red.elevated.riptide.data.Prefs
+import red.elevated.riptide.nav.Background
 import red.elevated.riptide.nav.Device
 import red.elevated.riptide.nav.NavBarKeeper
 import red.elevated.riptide.service.GestureService
@@ -138,17 +138,11 @@ fun HomeScreen(go: (String) -> Unit) {
             Note("Android shows the service as on, but it is not running. Switch Riptide off and on again in the accessibility settings.")
         }
 
-        val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-        val needNotification = remember(tick) {
-            Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        }
         val needNavBar = remember(tick, config.keepNavBarHidden) {
             Device.isXiaomi && !(config.keepNavBarHidden && NavBarKeeper.canWrite(ctx))
         }
-        val needBattery = remember(tick) {
-            Device.isXiaomi && ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == false
-        }
-        if (accessibilityOn && (needNavBar || needBattery || (needNotification && config.keepAlive))) {
+        val needBattery = remember(tick) { Device.isXiaomi && !Background.unrestricted(ctx) }
+        if (accessibilityOn && (needNavBar || needBattery)) {
             Group("Finish setting up") {
                 if (needNavBar) {
                     ItemRow("Hide the system navigation bar", "Riptide can keep the three buttons away on ${Device.systemName}", Icons.Rounded.SpaceBar, onClick = { go("navbar") })
@@ -156,17 +150,9 @@ fun HomeScreen(go: (String) -> Unit) {
                 if (needBattery) {
                     ItemRow(
                         "Let Riptide run in the background",
-                        "In App info set Battery saver to No restrictions and turn on Autostart",
+                        "So that ${Device.systemName} does not stop the gestures; one tap with Shizuku",
                         Icons.Rounded.BatteryChargingFull,
-                        onClick = { ctx.openAppInfo() },
-                    )
-                }
-                if (needNotification && config.keepAlive) {
-                    ItemRow(
-                        "Allow the silent notification",
-                        "It stops the system from freezing the gestures; you can hide it afterwards",
-                        Icons.Rounded.NotificationsActive,
-                        onClick = { notifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        onClick = { go("background") },
                     )
                 }
             }
@@ -174,13 +160,13 @@ fun HomeScreen(go: (String) -> Unit) {
 
         Group("Gestures") {
             ItemRow("Triggers", "Edges, sizes and what each swipe does", Icons.Rounded.Swipe, onClick = { go("triggers") })
-            ItemRow("Look and feel", "Animation, size and colours", Icons.Rounded.Palette, onClick = { go("look") })
+            ItemRow("Look and feel", "Animation, icons and colours", Icons.Rounded.Palette, onClick = { go("look") })
             ItemRow("Sound and vibration", "Feedback and hold time", Icons.Rounded.Vibration, onClick = { go("feedback") })
         }
         Group("System") {
             ItemRow("Navigation bar", "Hide the system's buttons", Icons.Rounded.SpaceBar, onClick = { go("navbar") })
             ItemRow("Pause rules", "Lock screen, fullscreen, keyboard, chosen apps", Icons.Rounded.PauseCircle, onClick = { go("rules") })
-            ItemRow("Advanced", "Keep alive, tap through, automation, diagnostics", Icons.Rounded.Build, onClick = { go("advanced") })
+            ItemRow("Advanced", "Background, tap through, automation, diagnostics", Icons.Rounded.Build, onClick = { go("advanced") })
         }
         Group("More") {
             ItemRow("Backup", "Save or load your settings", Icons.Rounded.Save, onClick = { go("backup") })

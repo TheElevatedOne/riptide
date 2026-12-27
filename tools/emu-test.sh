@@ -31,13 +31,14 @@ quiet() {
     sleep "${SETTLE:-0.9}"
     if [ "$(count ': action ')" -eq "$before" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $name (an action ran)"; fi
 }
-# One swipe per trigger. Turned on its side each trigger stays on its piece of glass, so "left" is found at the
-# bottom (90 degrees) or the top (270 degrees) of the picture, and "bottom" on its right or left.
+# One swipe per trigger. Triggers turn with the screen by default, so "left" is the left of the picture at every
+# turn. With that setting off (run with PHYSICAL=1) each trigger stays on its piece of glass: "left" is then found
+# at the bottom (90 degrees) or the top (270 degrees) of the picture, and "bottom" on its right or left.
 edges() {
     local tag=$1 w h
     ${PREP:-true}
     read -r w h < <(wh)
-    case "$(rot)" in
+    case "${PHYSICAL:+$(rot)}" in
     90)
         expect 'left: action 2' "$tag left back" $((w*2/3)) $((h-3)) $((w*2/3)) $((h-200)) 120
         expect 'right: action 2' "$tag right back" $((w*2/3)) 2 $((w*2/3)) 200 120
@@ -50,7 +51,11 @@ edges() {
         local y=$((h*2/3))
         expect 'left: action 2' "$tag left back" 2 $y 200 $y 120
         expect 'right: action 2' "$tag right back" $((w-3)) $y $((w-200)) $y 120
-        expect 'bottom: action 1' "$tag bottom home" $((w/2)) $((h-3)) $((w/2)) $((h-220)) 120 ;;
+        expect 'bottom: action 1' "$tag bottom home" $((w/2)) $((h-3)) $((w/2)) $((h-220)) 120
+        # On its side nothing may answer on the upper edge: that is a long edge of the phone, where no trigger is.
+        # The Home before it closed the screen under test, so that is opened again first.
+        ${PREP:-true}
+        case "$(rot)" in 90|270) quiet "$tag top" $((w/2)) 2 $((w/2)) 220 120 ;; esac ;;
     esac
 }
 fullscreen() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity >/dev/null; sleep 2; }

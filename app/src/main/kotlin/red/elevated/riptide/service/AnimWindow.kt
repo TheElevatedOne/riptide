@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import red.elevated.riptide.anim.AnimRenderer
+import red.elevated.riptide.anim.AnimSpec
 import red.elevated.riptide.anim.AnimStyle
 import red.elevated.riptide.anim.Edge
 import red.elevated.riptide.anim.ChoreographerFrames
@@ -23,8 +24,8 @@ class AnimWindow(private val context: Context, private val wm: WindowManager) {
     private val frames = ChoreographerFrames()
     private val springs = SpringSystem(frames)
     private val density = context.resources.displayMetrics.density
-    private var sides: AnimRenderer = AnimStyle.BUBBLE.create(springs, density)
-    private var bottom: AnimRenderer = AnimStyle.FLUID.create(springs, density)
+    private var sides: AnimRenderer = AnimStyle.NONE.create(springs, density, AnimSpec())
+    private var bottom: AnimRenderer = AnimStyle.NONE.create(springs, density, AnimSpec())
     private var current: AnimRenderer? = null
     private var drawing = false
     private var attached = false
@@ -71,14 +72,11 @@ class AnimWindow(private val context: Context, private val wm: WindowManager) {
         attached = false
     }
 
-    fun configure(sideStyle: AnimStyle, bottomStyle: AnimStyle, scaleSides: Float, scaleBottom: Float, color: Int, outline: Boolean) {
+    fun configure(sideStyle: AnimStyle, sideSpec: AnimSpec, bottomStyle: AnimStyle, bottomSpec: AnimSpec) {
         if (drawing) finish()
-        sides = sideStyle.create(springs, density)
-        bottom = bottomStyle.create(springs, density)
-        for ((r, s) in listOf(sides to scaleSides, bottom to scaleBottom)) {
-            r.scale = s
-            r.color = color
-            r.outline = outline
+        sides = sideStyle.create(springs, density, sideSpec)
+        bottom = bottomStyle.create(springs, density, bottomSpec)
+        for (r in arrayOf(sides, bottom)) {
             r.onInvalidate = view::invalidate
             r.onDismissed = { if (current === r) finish() }
         }

@@ -7,9 +7,9 @@ import android.graphics.Canvas
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
-import androidx.compose.ui.graphics.vector.ImageVector
-import red.elevated.riptide.action.VectorIconDrawable
+import android.graphics.drawable.Drawable
 import red.elevated.riptide.anim.AnimRenderer
+import red.elevated.riptide.anim.AnimSpec
 import red.elevated.riptide.anim.AnimStyle
 import red.elevated.riptide.anim.ChoreographerFrames
 import red.elevated.riptide.anim.Edge
@@ -17,8 +17,8 @@ import red.elevated.riptide.anim.SpringSystem
 import kotlin.math.abs
 
 /**
- * The swipe animation inside a settings screen, drawn by the very code the service uses. It can be dragged, and
- * it plays one swipe by itself whenever a setting changes.
+ * The swipe animation inside a settings screen, drawn by the very code the service uses. It plays one swipe
+ * whenever a setting changes and holds the shape out; it can be dragged, and comes back after the finger lets go.
  */
 @SuppressLint("ViewConstructor")
 class AnimPreviewView(context: Context) : View(context) {
@@ -27,7 +27,7 @@ class AnimPreviewView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private var renderer: AnimRenderer? = null
     private var edge = Edge.LEFT
-    private var icon: VectorIconDrawable? = null
+    private var icon: Drawable? = null
     private var active = false
     private var started = false
     private var shown = false
@@ -36,18 +36,16 @@ class AnimPreviewView(context: Context) : View(context) {
     private var demo: ValueAnimator? = null
     private var signature = ""
 
-    fun configure(style: AnimStyle, scale: Float, color: Int, iconColor: Int, outline: Boolean, edge: Edge, vector: ImageVector) {
-        val sig = "$style $scale $color $iconColor $outline $edge"
+    /** [iconKey] names what [icon] shows, so that a new picture plays the swipe again. */
+    fun configure(style: AnimStyle, spec: AnimSpec, edge: Edge, iconKey: String, icon: () -> Drawable?) {
+        val sig = "$style $spec $edge $iconKey"
         if (sig == signature) return
         signature = sig
         demo?.cancel()
         this.edge = edge
-        icon = VectorIconDrawable(vector, iconColor)
+        this.icon = icon()
         active = false
-        renderer = style.create(springs, density).also { r ->
-            r.scale = scale
-            r.color = color
-            r.outline = outline
+        renderer = style.create(springs, density, spec).also { r ->
             r.onInvalidate = ::invalidate
             r.onDismissed = {
                 if (renderer === r) {
@@ -86,7 +84,7 @@ class AnimPreviewView(context: Context) : View(context) {
 
     private fun playDemo() {
         if (width == 0 || !isAttachedToWindow) return
-        val reach = 96 * density
+        val reach = 150 * density
         downX = if (edge == Edge.LEFT) 0f else width / 2f
         downY = if (edge == Edge.LEFT) height / 2f else height.toFloat()
         begin(downX, downY)
@@ -99,14 +97,16 @@ class AnimPreviewView(context: Context) : View(context) {
             }
             start()
         }
-        postDelayed({ if (demo?.isRunning != true && !started) renderer?.dismiss() }, 1300)
     }
+
+    private val replay = Runnable { if (!started) playDemo() }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
+                removeCallbacks(replay)
                 demo?.cancel()
                 renderer?.takeIf { active }?.dismiss()
                 downX = if (edge == Edge.LEFT) 0f else e.x
@@ -121,8 +121,11 @@ class AnimPreviewView(context: Context) : View(context) {
                 if (started) moveTo(e.x, e.y)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (started) renderer?.dismiss()
+                renderer?.takeIf { active }?.dismiss()
                 started = false
+                // Back to the held-out shape, which is what the settings are judged by.
+                removeCallbacks(replay)
+                postDelayed(replay, 900)
             }
         }
         return true
@@ -133,6 +136,7 @@ class AnimPreviewView(context: Context) : View(context) {
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(replay)
         demo?.cancel()
         frames.stop()
         super.onDetachedFromWindow()

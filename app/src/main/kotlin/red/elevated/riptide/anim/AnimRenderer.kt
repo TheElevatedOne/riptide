@@ -23,15 +23,26 @@ enum class Edge(val gravity: Int) {
     }
 }
 
-enum class AnimStyle(val id: Int) {
-    FLUID(1), BUBBLE(2), NONE(3), TEARDROP(4), ICON(5);
+/**
+ * The ways a swipe can be shown. The numbers 1 to 5 are the original app's; [usesLength] is false for the round
+ * styles, which have no length along the edge to set.
+ */
+enum class AnimStyle(val id: Int, val usesLength: Boolean = true) {
+    FLUID(1), BUBBLE(2), NONE(3, false), TEARDROP(4), ICON(5, false),
+    PILL(6), CIRCLE(7, false), RING(8, false), SPIKE(9), GLOW(10), RIPPLE(11, false);
 
-    fun create(springs: SpringSystem, density: Float): AnimRenderer = when (this) {
-        FLUID -> FluidAnim(springs, density)
-        BUBBLE -> BubbleAnim(springs, density)
-        NONE -> NoAnim(springs, density)
-        TEARDROP -> TeardropAnim(springs, density)
-        ICON -> IconAnim(springs, density)
+    fun create(springs: SpringSystem, density: Float, spec: AnimSpec): AnimRenderer = when (this) {
+        FLUID -> FluidAnim(springs, density, spec)
+        BUBBLE -> BubbleAnim(springs, density, spec)
+        NONE -> NoAnim(springs, density, spec)
+        TEARDROP -> TeardropAnim(springs, density, spec)
+        ICON -> IconAnim(springs, density, spec)
+        PILL -> PillAnim(springs, density, spec)
+        CIRCLE -> CircleAnim(springs, density, spec)
+        RING -> RingAnim(springs, density, spec)
+        SPIKE -> SpikeAnim(springs, density, spec)
+        GLOW -> GlowAnim(springs, density, spec)
+        RIPPLE -> RippleAnim(springs, density, spec)
     }
 
     companion object {
@@ -40,18 +51,43 @@ enum class AnimStyle(val id: Int) {
 }
 
 /**
- * What is drawn while a finger pulls on an edge. The shapes, sizes and spring settings are those of the original
- * Fluid Navigation Gestures 2.0, so a swipe looks and settles the way it did there.
+ * What a renderer is drawn with. [length], [depth] and [icon] are factors of the style's own size: 1 is the size
+ * the original app drew at its setting of 100 %.
  */
-abstract class AnimRenderer(protected val springs: SpringSystem, private val density: Float) {
+data class AnimSpec(
+    val length: Float = 1f,
+    val depth: Float = 1f,
+    val icon: Float = 1f,
+    val color: Int = Color.BLACK,
+    /** The colour the icons are in; some styles draw a second element with it. */
+    val accent: Int = Color.WHITE,
+    val outline: Boolean = false,
+    /** Multiplies the speed of the style's springs. */
+    val speed: Float = 1f,
+    /** 0 (none) to 20, or -1 for the style's own. */
+    val bounce: Int = -1,
+    /** A swipe let go of before the shape caught up still shows the whole shape before it leaves. */
+    val complete: Boolean = false,
+) {
+    fun spring(bounciness: Double, speed: Double): SpringConfig = SpringConfig.fromBouncinessAndSpeed(
+        if (bounce >= 0) bounce.toDouble() else bounciness,
+        clamp(speed * this.speed, 1.0, 40.0),
+    )
+
+    private fun clamp(v: Double, lo: Double, hi: Double) = max(lo, min(hi, v))
+}
+
+/**
+ * What is drawn while a finger pulls on an edge. The shapes and spring settings of the first five styles are those
+ * of the original Fluid Navigation Gestures 2.0, so a swipe looks and settles the way it did there.
+ */
+abstract class AnimRenderer(protected val springs: SpringSystem, private val density: Float, protected val spec: AnimSpec) {
     var edge: Edge? = null
     var width = 0
     var height = 0
 
-    /** 0.5 to 1.2, the "size" setting. */
-    var scale = 1f
-    var color = Color.BLACK
-    var outline = false
+    protected val color: Int get() = spec.color
+    protected val outline: Boolean get() = spec.outline
 
     /** Where the shape is rooted on the edge; -1 stands for the far side (width or height). */
     val anchor = Point(0, 0)
@@ -85,9 +121,20 @@ abstract class AnimRenderer(protected val springs: SpringSystem, private val den
     /** Whole pixels, as the original rounded them. */
     protected fun dp(v: Float): Float = (v * max(density, 1f)).toInt().toFloat()
 
-    /** Linear size between two dp values for [scale] 0.5 to 1.2. */
-    protected fun sized(fromDp: Float, toDp: Float): Int =
-        mapRange(scale, 0.5f, 1.2f, dp(fromDp), dp(toDp)).toInt()
+    /** A size along the edge, a depth out of it and an icon's size, each from its dp at 100 %. */
+    protected fun len(atFull: Float): Int = (dp(atFull) * spec.length).toInt()
+    protected fun deep(atFull: Float): Int = (dp(atFull) * spec.depth).toInt()
+    protected fun iconPx(atFull: Float): Int = (dp(atFull) * spec.icon).toInt()
+
+    /**
+     * How wide the icon is in a shape that is [pull] deep: half of the depth and at most [atFull] dp, as in the
+     * original, and with a larger icon setting up to four fifths of the depth.
+     */
+    protected fun iconBox(pull: Float, atFull: Float): Int =
+        min(pull * min(0.5f * spec.icon, 0.8f), dp(atFull) * spec.icon).toInt()
+
+    /** Jumps to where the springs are heading, for a still picture. */
+    open fun snap() {}
 
     private val path = Path()
 
@@ -144,9 +191,13 @@ abstract class AnimRenderer(protected val springs: SpringSystem, private val den
 abstract class TipAnim(
     springs: SpringSystem,
     density: Float,
-    main: SpringConfig,
-    iconConfig: SpringConfig,
-) : AnimRenderer(springs, density) {
+    spec: AnimSpec,
+    bounciness: Double,
+    speed: Double,
+    iconSpeed: Double = 20.0,
+) : AnimRenderer(springs, density, spec) {
+    private val main = spec.spring(bounciness, speed)
+    private val iconConfig = SpringConfig.fromBouncinessAndSpeed(0.0, iconSpeed)
     protected val rootX = springs.createSpring()
     protected val rootY = springs.createSpring()
     protected val tipX = springs.createSpring()
@@ -175,11 +226,39 @@ abstract class TipAnim(
                 if (spring.value == 0.0) icon = null
             }
         })
+        // A spring can come to rest on a frame whose redraw was skipped, so its rest is watched as well.
+        val arrived = object : SpringListener {
+            override fun onAtRest(spring: Spring) {
+                if (leaving) leave()
+            }
+        }
+        tipX.addListener(arrived)
+        tipY.addListener(arrived)
     }
+
+    /** The finger is gone and the shape is still on its way out; it leaves once it is there. */
+    private var leaving = false
 
     protected open fun onSpringMoved() {
         if (edge == null) return
+        if (leaving && arrivedOut()) leave()
         if (dismissing && isHome()) finish() else onInvalidate()
+    }
+
+    /** Whether the tip has come most of the way from the edge to where it is heading. */
+    private fun arrivedOut(): Boolean {
+        val vertical = edge?.vertical ?: return true
+        val tip = if (vertical) tipX else tipY
+        val home = if (vertical) homeX() else homeY()
+        return abs(tip.endValue - tip.value) <= 0.12 * abs(tip.endValue - home) + 1.0
+    }
+
+    private fun leave() {
+        leaving = false
+        tipX.setEnd(homeX())
+        tipY.setEnd(homeY())
+        iconFade.setEnd(0.0)
+        if (isHome()) finish() else dismissing = true
     }
 
     protected fun homeX(): Double = when (edge) {
@@ -204,6 +283,7 @@ abstract class TipAnim(
     }
 
     protected open fun finish() {
+        leaving = false
         tipY.setAtRest()
         tipX.setAtRest()
         rootY.setAtRest()
@@ -215,6 +295,7 @@ abstract class TipAnim(
 
     override fun prepare() {
         dismissing = false
+        leaving = false
         rootX.setAtRest().setCurrent(anchorX().toDouble())
         rootY.setAtRest().setCurrent(anchorY().toDouble())
         tipX.setAtRest().setCurrent(homeX())
@@ -258,10 +339,7 @@ abstract class TipAnim(
     }
 
     override fun dismiss() {
-        tipX.setEnd(homeX())
-        tipY.setEnd(homeY())
-        iconFade.setEnd(0.0)
-        if (isHome()) finish() else dismissing = true
+        if (spec.complete && !dismissing && !arrivedOut()) leaving = true else leave()
     }
 
     override fun showIcon(icon: Drawable?) {
@@ -275,6 +353,11 @@ abstract class TipAnim(
     }
 
     protected fun iconAlpha() = clamp(iconFade.value, 0.0, 1.0).toFloat()
+
+    override fun snap() {
+        for (s in arrayOf(rootX, rootY, tipX, tipY)) s.setCurrent(s.endValue)
+        iconFade.setCurrent(if (icon != null) 1.0 else 0.0)
+    }
 
     protected val fill = Paint()
     protected val stroke = Paint()
@@ -291,7 +374,7 @@ abstract class TipAnim(
 }
 
 /** Draws nothing; the gesture still works. */
-class NoAnim(springs: SpringSystem, density: Float) : AnimRenderer(springs, density) {
+class NoAnim(springs: SpringSystem, density: Float, spec: AnimSpec) : AnimRenderer(springs, density, spec) {
     override fun prepare() {}
     override fun update() {}
     override fun draw(canvas: Canvas) {}

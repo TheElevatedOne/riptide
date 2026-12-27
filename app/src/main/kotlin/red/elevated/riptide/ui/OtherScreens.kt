@@ -1,5 +1,7 @@
 package red.elevated.riptide.ui
 
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import red.elevated.riptide.nav.Background
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -211,16 +213,80 @@ fun PausedAppsScreen(back: () -> Unit) {
     }
 }
 
+/** What stops a system from putting the gestures to sleep: Shizuku sets it, or the user does by hand. */
+@Composable
+fun BackgroundScreen(back: () -> Unit) {
+    val config by Prefs.config.collectAsState()
+    val ctx = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val free = remember(tick) { Background.unrestricted(ctx) }
+    val shizuku = remember(tick) { Privileged.available() }
+    Page("Running in the background", back) {
+        Group("With Shizuku") {
+            ItemRow(
+                if (free) "Allowed" else "Allow it with Shizuku",
+                result ?: when {
+                    !shizuku -> "Shizuku is not running. Start it, then come back here"
+                    free -> "Battery optimisation is off for Riptide. Tap to set everything again"
+                    else -> "Switches battery optimisation off for Riptide and lets it start and run by itself" +
+                        if (Device.isXiaomi) ", autostart included" else ""
+                },
+                Icons.Rounded.BatteryChargingFull,
+                enabled = shizuku && !busy,
+                onClick = {
+                    busy = true
+                    Privileged.request { granted ->
+                        if (!granted) {
+                            busy = false
+                            result = "Shizuku did not give its permission"
+                        } else {
+                            Background.allow(ctx) { ok, failed ->
+                                busy = false
+                                tick++
+                                result = (if (ok.isEmpty()) "" else "Set: ${ok.joinToString()}. ") +
+                                    if (failed.isEmpty()) "" else "Not set on this phone: ${failed.joinToString()}"
+                            }
+                        }
+                    }
+                },
+            )
+        }
+        Note("This needs Shizuku once. What it sets stays after a restart, also when Shizuku is not running then.")
+        Group("By hand") {
+            if (Device.isXiaomi) {
+                ItemRow("Battery saver", "Choose No restrictions", onClick = { if (!ctx.open(Background.batterySaverScreen(ctx))) ctx.openAppInfo() })
+                ItemRow("Autostart", "Switch Riptide on in the list", onClick = { if (!ctx.open(Background.autostartScreen())) ctx.openAppInfo() })
+                ItemRow("Lock Riptide in Recents", "Open Recents, long-press Riptide and tap the lock")
+            } else {
+                ItemRow("Battery", "In App info, set battery use to Unrestricted", onClick = { ctx.openAppInfo() })
+            }
+        }
+        Group("Keep-alive service") {
+            SwitchRow(
+                "Keep alive",
+                "A foreground service that stops the system from freezing the gestures",
+                config.keepAlive,
+            ) { on -> Prefs.update { it.copy(keepAlive = on) } }
+        }
+        Note(
+            "The keep-alive service needs no notification permission. Its silent notification only shows when you allow " +
+                "notifications for Riptide; without that it runs just the same.",
+        )
+    }
+}
+
 @Composable
 fun AdvancedScreen(go: (String) -> Unit, back: () -> Unit) {
     val config by Prefs.config.collectAsState()
     Page("Advanced", back) {
         Group("Reliability") {
-            SwitchRow(
-                "Keep alive",
-                "A silent notification that stops HyperOS and other systems from freezing the gestures",
-                config.keepAlive,
-            ) { on -> Prefs.update { it.copy(keepAlive = on) } }
+            ItemRow(
+                "Running in the background",
+                "Battery, autostart and the keep-alive service",
+                onClick = { go("background") },
+            )
             SwitchRow(
                 "Pass taps through",
                 "A touch on a strip that never becomes a swipe is tapped again on the app underneath",
@@ -336,7 +402,7 @@ fun AboutScreen(back: () -> Unit) {
         }
         Group("If gestures stop working") {
             ItemRow("Check the service", "Home screen of Riptide shows whether the accessibility service runs", onClick = { ctx.open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
-            ItemRow("Battery and autostart", "Set Battery saver to No restrictions and allow Autostart", onClick = { ctx.openAppInfo() })
+            ItemRow("Battery and autostart", "Advanced → Running in the background sets both, with Shizuku in one tap")
             ItemRow("Lock Riptide in Recents", "On HyperOS: open Recents, long-press Riptide and tap the lock")
         }
         Group("About") {

@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import red.elevated.riptide.action.Action
 import red.elevated.riptide.action.ActionRunner
-import red.elevated.riptide.action.VectorIconDrawable
+import red.elevated.riptide.action.ActionIcons
 import red.elevated.riptide.anim.Edge
 import red.elevated.riptide.data.ActionRef
 import red.elevated.riptide.data.Config
@@ -226,7 +226,11 @@ class GestureService : AccessibilityService() {
     private fun applyConfig(c: Config) {
         val old = config
         config = c
-        if (old.color != c.color || old.iconColor != c.iconColor || old.systemColors != c.systemColors) icons.clear()
+        if (old.color != c.color || old.iconColor != c.iconColor || old.systemColors != c.systemColors ||
+            old.iconSet != c.iconSet || old.customIcons != c.customIcons
+        ) {
+            icons.clear()
+        }
         applyColors()
         if (c.enabled) {
             refresh("settings")
@@ -249,7 +253,10 @@ class GestureService : AccessibilityService() {
             color = getColor(if (night) android.R.color.system_accent1_700 else android.R.color.system_accent1_100)
             iconColor = getColor(if (night) android.R.color.system_accent1_100 else android.R.color.system_accent1_900)
         }
-        anim.configure(config.animSides, config.animBottom, config.scaleSides / 100f, config.scaleBottom / 100f, color, config.outline)
+        anim.configure(
+            config.sides.style, config.spec(config.sides, color, iconColor),
+            config.bottom.style, config.spec(config.bottom, color, iconColor),
+        )
     }
 
     // ---- windows ----
@@ -455,14 +462,8 @@ class GestureService : AccessibilityService() {
     private fun isLaunchable(pkg: String): Boolean =
         launchable.getOrPut(pkg) { packageManager.getLaunchIntentForPackage(pkg) != null }
 
-    private fun iconFor(action: ActionRef): Drawable? = icons.getOrPut(action) {
-        when (val type = Action.migrate(action.type)) {
-            Action.NONE -> null
-            Action.APP -> runCatching { packageManager.getApplicationIcon(action.data.substringBefore('/')).mutate() }
-                .getOrElse { VectorIconDrawable(Action.App.icon, iconColor) }
-            else -> VectorIconDrawable(Action.info(type).icon, iconColor)
-        }
-    }
+    private fun iconFor(action: ActionRef): Drawable? =
+        if (config.showIcons) icons.getOrPut(action) { ActionIcons.drawable(this, config, action, iconColor) } else null
 
     // ---- gestures ----
 

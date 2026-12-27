@@ -6,17 +6,13 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 
 /** "Basic icon": the screen dims a little and the action's icon follows the finger, tilting with it. */
-class IconAnim(springs: SpringSystem, density: Float) : TipAnim(
-    springs, density,
-    SpringConfig.fromBouncinessAndSpeed(7.0, 10.0),
-    SpringConfig.fromBouncinessAndSpeed(0.0, 60.0),
-) {
+class IconAnim(springs: SpringSystem, density: Float, spec: AnimSpec) : TipAnim(springs, density, spec, 7.0, 10.0, 60.0) {
     override val stretch = 0.1f
     private val lagShare = 0.1f
 
-    override fun reach() = sized(48f, 72f)
-    private fun iconSize() = sized(24f, 64f)
-    private fun span() = sized(100f, 148f)
+    override fun reach() = deep(65f)
+    private fun iconSize() = iconPx(53f)
+    private fun span() = dp(134f).toInt()
 
     private fun tilt(lag: Float): Float {
         val half = span() / 2

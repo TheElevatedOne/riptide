@@ -10,10 +10,11 @@ or bottom edge to go back, home, to the recent apps or to anything else you assi
 navigation bar hidden on Xiaomi phones (HyperOS, MIUI) that only offer gestures with their own launcher.
 
 > [!IMPORTANT]
-> This is an alpha. It passes its tests on Android 17 and Android 10 emulators. On a real phone, and on HyperOS in
-> particular, it has not been tried yet. **Advanced → Diagnostics** in the app collects what a bug report needs.
+> This is an alpha. It passes its tests on Android 17 and Android 10 emulators and has been run on one phone (Xiaomi
+> 15T Pro, HyperOS 4). Other phones have not seen it yet. **Advanced → Diagnostics** in the app collects what a bug
+> report needs.
 
-![The home screen, a trigger with its position and its actions, the two app icons under Look and feel, and a swipe from the bottom edge, taken on the emulator](docs/screenshots/overview.webp)
+![The home screen, the animation styles with their preview, the icon sets, the three app icons, and a swipe from the bottom and from the left edge, taken on the emulator](docs/screenshots/overview.webp)
 
 ## Sections
 
@@ -39,11 +40,16 @@ navigation bar hidden on Xiaomi phones (HyperOS, MIUI) that only offer gestures 
 - **28 actions** – Back, Home, Recents, previous and next app, notifications, quick settings, split screen,
   assistant, Circle to Search, screenshot, lock, power menu, media keys, flashlight, open an app or a shortcut, and
   more. Closing the current app and pressing a key go through [Shizuku][shizuku] instead of root.
-- **The original animations** – Fluid, Bubble, Teardrop, Icon only or none, on the original's spring maths, in your
-  own colours or the system's.
+- **10 animation styles** – the original's Fluid, Bubble, Teardrop and Icon only on its spring maths, and Pill,
+  Circle, Ring, Spike, Glow and Ripple. Length, depth and icon size are set apart for the sides and the bottom;
+  speed, bounce, opacity and colours for all.
+- **Your icons** – 6 icon sets (Rounded, Outlined, Sharp, Filled, Two-tone, Classic buttons), and any action can
+  show a picture of your own instead.
+- **Turns with the screen** – left stays the left of the picture in landscape, so the long upper edge of a video
+  has no trigger on it.
 - **Made for Android 17 and HyperOS** – the strips are never removed (HyperOS freezes an app without a window), come
   back by themselves after the system drops them, and move with the screen and the keyboard.
-- **Material 3** – dynamic colours, light, dark and black themes, a quick settings tile, two app icons.
+- **Material 3** – dynamic colours, light, dark and black themes, a quick settings tile, three app icons.
 - **Private** – no internet permission, no ads, no tracking. Nothing on the screen is read.
 
 ## Requirements
@@ -71,7 +77,11 @@ settings before you switch Riptide on, or both react to the same swipe.
 2. If that switch is greyed out, Android is protecting sideloaded apps: open **App info** for Riptide, tap the three
    dots and choose **Allow restricted settings**, then try again.
 3. Back in Riptide, turn **Gestures** on.
-4. Allow the notification when asked. It is silent, it keeps the system from freezing Riptide, and you can hide it.
+4. On a Xiaomi phone, tap **Let Riptide run in the background** on the home screen (see
+   [below](#xiaomi-hyperos-and-miui)).
+
+Riptide asks for no notification permission. Its keep-alive service runs without it; the silent notification of that
+service only shows if you allow notifications for Riptide yourself.
 
 ## Using it
 
@@ -83,8 +93,12 @@ settings before you switch Riptide on, or both react to the same swipe.
 | Change what a swipe does | **Triggers → an edge → a section** |
 | Split an edge into sections | **Triggers → an edge → Sections** |
 | See where the strips are | **Triggers → Show the trigger zones** |
-| Change the animation | **Look and feel** |
-| Change the app icon | **Look and feel → App icon**: light, teal, or by the system's theme |
+| Change the animation and its size | **Look and feel → Animation**: style, length, depth, icon size, speed, bounce |
+| See the whole shape on a fast flick | **Look and feel → Animation → Show the whole shape on quick swipes** (on by default) |
+| Change the icons | **Look and feel → Icons**: pick a set, or tap an action to give it your own picture |
+| Change the colours | **Look and feel → Colours**: the system's or your own, opacity, outline |
+| Change the app icon | **Look and feel → App icon and theme**: Light, Dark, Beach, or light and dark by theme |
+| Keep triggers on the phone's edges | **Triggers → Turn the triggers with the screen**, off |
 | Stop gestures in a game | **Pause rules → In chosen apps**, or **In fullscreen landscape** |
 | Tap things under a strip | **Advanced → Pass taps through** |
 | Move your settings | **Backup** saves and loads one JSON file |
@@ -105,6 +119,11 @@ buttons come back. Riptide can keep them hidden:
    ```
 
 3. Turn on **Keep the navigation bar hidden**.
+
+HyperOS also stops apps in the background unless it is told not to. **Advanced → Running in the background → Allow it
+with Shizuku** sets that in one tap: battery optimisation off, background activity allowed, and Xiaomi's autostart
+and start-in-background switches. It is needed once and stays after a restart. Without Shizuku the same page opens
+the system screens for doing it by hand.
 
 Riptide then holds the setting `force_fsg_nav_bar` at 1, writes it back when the system resets it (restart, launcher
 change), shows the buttons again while gestures are paused in an app, and restores them when you switch Riptide off. A
@@ -130,7 +149,8 @@ In MacroDroid or Tasker use **Send intent** with the same action and the package
 | Permission | What for |
 | --- | --- |
 | Accessibility service | The touch strips over other apps, pressing Back, Home and Recents, and knowing which app is in front |
-| Notifications, foreground service | The silent notification that keeps the service alive |
+| Foreground service | The keep-alive service that stops the system from freezing the gestures |
+| Notifications | Declared so that the keep-alive notification can show; never asked for, and not needed |
 | Vibration | Feedback when a swipe picks an action |
 | Change system settings | Only for the **Auto-rotate** action, asked for when you first use it |
 | Change secure settings | Only for hiding the navigation bar; granted through Shizuku or ADB |
@@ -144,13 +164,19 @@ There is no internet permission.
 - **Replaced**: root actions run through Shizuku; Google search and voice search became **Assistant**; the Menu key
   became **Key press**.
 - **New**: Circle to Search, next app, media keys, flashlight, the navigation bar keeper, tap pass-through,
-  automation broadcasts, the diagnostics log, and a Material 3 interface.
+  automation broadcasts, the diagnostics log, six more animation styles, icon sets and own pictures for actions, and
+  a Material 3 interface.
+- **Different by default**: triggers turn with the screen, a fast flick still shows the whole shape, and one size
+  became length, depth and icon size. All three can be set back.
 
 ## Known limitations
 
 - With Android's own gesture navigation (Pixel and others) the system takes every swipe from the bottom edge for
   itself. Use three-button navigation there; Riptide's side strips keep the system's back gesture off themselves.
 - Hiding the navigation bar works on Xiaomi phones only. Other makers have no setting an app can write.
+- Xiaomi's autostart and start-in-background switches are set by their number (app-ops 10008 and 10021). That has
+  not been confirmed on a phone; the page says which of its steps did not go through.
+- A picture for an action has to be a PNG, WebP or JPEG. SVG files are not read.
 - Previous and next app only know the apps opened since the service started.
 - On Android 10 the side strips do not move away from the keyboard on every phone.
 - The interface is English only.
@@ -170,7 +196,8 @@ The release APK is signed with your machine's debug key. To use your own, set `R
 `keyPassword` in `~/.android/riptide/release.properties`.
 
 `tools/emu-test.sh` swipes on a running emulator with the debug build and checks that each action ran.
-`tools/make-icons.py` draws both launcher icons and writes every icon file from that one description.
+`tools/make-icons.py` draws the three launcher icons and writes every icon file from that one description.
+`tools/ui.sh` has helpers for tapping the app's screens on an emulator by their text.
 
 ## License and credits
 
