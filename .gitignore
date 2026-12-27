@@ -16,3 +16,7 @@ local.properties
 
 # The original app, other people's builds and decompiler output, for reference only
 ref/
+
+# Python
+__pycache__/
+*.pyc
