@@ -1,9 +1,11 @@
 package red.elevated.riptide.nav
 
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import android.os.Process
 import red.elevated.riptide.log.Journal
 
 /**
@@ -22,9 +24,23 @@ object Background {
         add(Step("background activity", "cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow && cmd appops set $pkg RUN_IN_BACKGROUND allow"))
         if (Device.isXiaomi) {
             add(Step("autostart", "cmd appops set $pkg $MIUI_AUTO_START allow"))
-            add(Step("start in the background", "cmd appops set $pkg $MIUI_BACKGROUND_START allow"))
+            add(Step("opening apps", "cmd appops set $pkg $MIUI_BACKGROUND_START allow"))
         }
     }
+
+    /**
+     * HyperOS and MIUI drop whatever an app opens while it is not on screen itself, unless their own switch "Open new
+     * windows while running in the background" is on for it. Null where the phone does not tell.
+     */
+    fun mayOpenApps(context: Context): Boolean? =
+        if (Device.isXiaomi) appOp(context, MIUI_BACKGROUND_START)?.let { it == AppOpsManager.MODE_ALLOWED } else true
+
+    /** The state of one of this app's app-ops by its number, which is all there is for Xiaomi's own. */
+    fun appOp(context: Context, op: Int): Int? = runCatching {
+        val int = Int::class.javaPrimitiveType
+        AppOpsManager::class.java.getMethod("checkOpNoThrow", int, int, String::class.java)
+            .invoke(context.getSystemService(AppOpsManager::class.java), op, Process.myUid(), context.packageName) as Int
+    }.getOrNull()
 
     /** The system no longer puts this app to sleep to save battery. */
     fun unrestricted(context: Context): Boolean =
@@ -54,6 +70,11 @@ object Background {
         .setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"))
         .putExtra("package_name", context.packageName)
         .putExtra("package_label", context.applicationInfo.loadLabel(context.packageManager).toString())
+
+    /** Xiaomi's "Other permissions" of one app, with the switch [mayOpenApps] is about. */
+    fun otherPermissionsScreen(context: Context): Intent = Intent("miui.intent.action.APP_PERM_EDITOR")
+        .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+        .putExtra("extra_pkgname", context.packageName)
 
     /** Xiaomi's list of apps that may start by themselves. */
     fun autostartScreen(): Intent = Intent()

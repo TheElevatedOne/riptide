@@ -7,8 +7,14 @@ package red.elevated.riptide.service
  * Stepping back several times in a row walks further into the past, the way Alt+Tab does: while a walk is going
  * on the order is left alone, and it is put right once the walk has been over for [WALK_MS].
  */
-class AppHistory(private val now: () -> Long, private val isSwitchable: (String) -> Boolean) {
-    private val order = ArrayList<String>()
+class AppHistory(
+    private val now: () -> Long,
+    known: List<String> = emptyList(),
+    /** Hears the list whenever it changed, to keep it. */
+    private val onChange: (List<String>) -> Unit = {},
+    private val isSwitchable: (String) -> Boolean,
+) {
+    private val order = ArrayList(known.distinct().take(MAX))
     private var walkAt = 0
     private var walkUntil = 0L
 
@@ -23,22 +29,27 @@ class AppHistory(private val now: () -> Long, private val isSwitchable: (String)
     fun onForeground(pkg: String) {
         current = pkg
         if (!isSwitchable(pkg)) return
-        if (walking) {
-            // The app the walk just opened, or the user tapped something else, which ends the walk.
-            if (order.getOrNull(walkAt) == pkg) return
+        if (walkUntil != 0L) {
+            // The app the walk just opened, or the user opened something else, which ends the walk.
+            if (walking && order.getOrNull(walkAt) == pkg) return
             endWalk()
         }
+        if (order.firstOrNull() == pkg) return
         order.remove(pkg)
         order.add(0, pkg)
         while (order.size > MAX) order.removeAt(order.size - 1)
+        onChange(order)
     }
 
     fun forget(pkg: String) {
-        order.remove(pkg)
+        if (order.remove(pkg)) onChange(order)
     }
 
     private fun endWalk() {
-        if (walkAt in 1 until order.size) order.add(0, order.removeAt(walkAt))
+        if (walkAt in 1 until order.size) {
+            order.add(0, order.removeAt(walkAt))
+            onChange(order)
+        }
         walkAt = 0
         walkUntil = 0
     }
@@ -54,11 +65,18 @@ class AppHistory(private val now: () -> Long, private val isSwitchable: (String)
             // On the home screen the newest app is itself the one to go back to.
             walkAt = if (current != null && order.firstOrNull() != current) -1 else 0
         }
-        val target = walkAt + by
-        if (target < 0 || target >= order.size) return null
-        walkAt = target
-        walkUntil = now() + WALK_MS
-        return order[target]
+        while (true) {
+            val target = walkAt + by
+            val app = order.getOrNull(target) ?: return null
+            if (isSwitchable(app)) {
+                walkAt = target
+                walkUntil = now() + WALK_MS
+                return app
+            }
+            // Uninstalled since.
+            forget(app)
+            if (target < walkAt) walkAt--
+        }
     }
 
     companion object {

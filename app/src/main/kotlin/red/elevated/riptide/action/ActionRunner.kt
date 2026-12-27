@@ -16,6 +16,7 @@ import android.widget.Toast
 import red.elevated.riptide.R
 import red.elevated.riptide.data.ActionRef
 import red.elevated.riptide.log.Journal
+import red.elevated.riptide.nav.Background
 import red.elevated.riptide.nav.Device
 import red.elevated.riptide.nav.NavBarKeeper
 import red.elevated.riptide.nav.Privileged
@@ -48,8 +49,10 @@ class ActionRunner(private val service: AccessibilityService, private val histor
                         handler.postDelayed({ global(AccessibilityService.GLOBAL_ACTION_RECENTS, "recents again") }, 350)
                     }
                 }
-                Action.PREVIOUS_APP -> switchTo(history.previous(), back = true)
-                Action.NEXT_APP -> switchTo(history.next(), back = false)
+                // With no app known yet, right after the installation, the system's own list is the next best.
+                Action.PREVIOUS_APP -> history.previous()?.let { switchTo(it, back = true) }
+                    ?: global(AccessibilityService.GLOBAL_ACTION_RECENTS, "recents")
+                Action.NEXT_APP -> history.next()?.let { switchTo(it, back = false) } ?: toast(R.string.toast_no_other_app)
                 Action.ASSISTANT -> assistant()
                 Action.VOICE_ASSISTANT -> start(Intent(Intent.ACTION_VOICE_COMMAND), "voice assistant")
                 Action.CIRCLE_TO_SEARCH -> if (!CircleToSearch.launch(service)) toast(R.string.toast_not_supported)
@@ -95,29 +98,49 @@ class ActionRunner(private val service: AccessibilityService, private val histor
         if (!start(Intent(Intent.ACTION_VOICE_COMMAND), "voice assistant")) toast(R.string.toast_no_assistant)
     }
 
-    private fun switchTo(pkg: String?, back: Boolean) {
-        if (pkg == null) {
-            toast(R.string.toast_no_other_app)
-            return
+    /** Opens an app by its start screen, which brings back the one that is still open. */
+    private fun open(launch: Intent, pkg: String, options: ActivityOptions? = null): Boolean {
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        val may = Background.mayOpenApps(service)
+        val name = launch.component?.flattenToShortString()?.takeIf { it.matches(Regex("[A-Za-z0-9_.$/]+")) }
+        if (may == false && name != null && Privileged.ready(service)) {
+            Privileged.shell(service, "am start -a ${Intent.ACTION_MAIN} -c ${Intent.CATEGORY_LAUNCHER} -f ${launch.flags} -n '$name'") { ok ->
+                if (!ok) toast(R.string.toast_may_not_open_apps)
+            }
+            return true
         }
+        val before = history.current
+        val ok = start(launch, pkg, options)
+        // HyperOS lets the call succeed and does nothing: then the same app is still in front a while later.
+        if (ok && may != true && before != pkg) handler.postDelayed({
+            if (history.current == before) {
+                Journal.add("$pkg did not come to the front, the system may not let Riptide open apps")
+                toast(R.string.toast_may_not_open_apps)
+            }
+        }, OPEN_MS)
+        return ok
+    }
+
+    private fun switchTo(pkg: String, back: Boolean) {
         val launch = service.packageManager.getLaunchIntentForPackage(pkg)
         if (launch == null) {
             history.forget(pkg)
             return
         }
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        Journal.add("${if (back) "previous" else "next"} app: $pkg")
+        // Since Android 13 the system plays its own animation between two apps instead, whatever an app asks for.
         val options = ActivityOptions.makeCustomAnimation(
             service,
             if (back) android.R.anim.slide_in_left else R.anim.slide_in_right,
             if (back) android.R.anim.slide_out_right else R.anim.slide_out_left,
         )
-        start(launch, pkg, options)
+        open(launch, pkg, options)
     }
 
     private fun launchApp(data: String) {
         val pkg = data.substringBefore('/')
         val intent = service.packageManager.getLaunchIntentForPackage(pkg)
-        if (intent == null || !start(intent.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), pkg)) toast(R.string.toast_app_missing)
+        if (intent == null || !open(intent, pkg)) toast(R.string.toast_app_missing)
     }
 
     private fun launchShortcut(data: String) {
@@ -195,6 +218,11 @@ class ActionRunner(private val service: AccessibilityService, private val histor
 
     private fun toast(text: Int) {
         handler.post { Toast.makeText(service, text, Toast.LENGTH_SHORT).show() }
+    }
+
+    private companion object {
+        /** An app that is not in front after this long was not opened. */
+        const val OPEN_MS = 3000L
     }
 }
 

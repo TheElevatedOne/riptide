@@ -9,7 +9,8 @@ import kotlin.math.min
 data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width: Int get() = right - left
     val height: Int get() = bottom - top
-    val vertical: Boolean get() = width < height
+
+    fun contains(x: Float, y: Float): Boolean = x >= left && x < right && y >= top && y < bottom
 }
 
 /**

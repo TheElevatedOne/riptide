@@ -23,6 +23,7 @@ import red.elevated.riptide.data.Trigger
 import red.elevated.riptide.gesture.Box
 import red.elevated.riptide.gesture.Geometry
 import red.elevated.riptide.service.AppHistory
+import red.elevated.riptide.service.Screen
 
 class EngineTest {
     private class Frames : SpringSystem.FrameSource {
@@ -204,6 +205,68 @@ class EngineTest {
         h.onForeground("c")
         now += 5000
         assertEquals("b", h.previous())
+    }
+
+    @Test fun anAppOpenedAfterAWalkComesBeforeTheOneTheWalkEndedOn() {
+        var now = 0L
+        val h = AppHistory({ now }) { it != "home" }
+        for (app in listOf("a", "b", "c")) h.onForeground(app)
+        assertEquals("b", h.previous())
+        h.onForeground("b")
+        now += 5000
+        h.onForeground("d")
+        assertEquals("b", h.previous())
+        assertEquals(listOf("d", "b", "c", "a"), h.apps)
+    }
+
+    @Test fun theAppsSurviveARestartOfTheService() {
+        var kept = emptyList<String>()
+        val before = AppHistory({ 0L }, onChange = { kept = it.toList() }) { it != "home" }
+        for (app in listOf("a", "b", "gone", "c", "home")) before.onForeground(app)
+        assertEquals(listOf("c", "gone", "b", "a"), kept)
+        // One of them was uninstalled in between.
+        val after = AppHistory({ 0L }, kept, { kept = it.toList() }) { it != "home" && it != "gone" }
+        after.onForeground("home")
+        assertEquals("c", after.previous())
+        assertEquals("b", after.previous())
+        assertEquals("c", after.next())
+        assertEquals(listOf("c", "b", "a"), kept)
+    }
+
+    @Test fun slidesAlongTheBottomAreSetForThoseWhoHadNone() {
+        val back = ActionRef(Action.BACK)
+        fun stored(version: Int, t: Trigger) = JSONObject(Config(triggers = listOf(t)).toJson().toString()).put("version", version)
+        val bare = Trigger.default(Edge.BOTTOM).copy(size = 80, alongStart = ActionRef.None, alongEnd = ActionRef.None)
+        val moved = Config.of(stored(2, bare)).trigger(Edge.BOTTOM)!!
+        assertEquals(bare.copy(alongStart = ActionRef(Action.NEXT_APP), alongEnd = ActionRef(Action.PREVIOUS_APP)), moved)
+        // A choice stays, also the choice of nothing once this version has written it.
+        assertEquals(bare.copy(alongEnd = back), Config.of(stored(2, bare.copy(alongEnd = back))).trigger(Edge.BOTTOM))
+        assertEquals(bare, Config.of(stored(3, bare)).trigger(Edge.BOTTOM))
+        val side = Trigger.default(Edge.LEFT)
+        assertEquals(side, Config.of(stored(2, side)).trigger(Edge.LEFT))
+    }
+
+    @Test fun sectionsThatWereNeverChangedFollowTheNewDefaults() {
+        fun stored(version: Int, vararg t: Trigger) = JSONObject(Config(triggers = t.toList()).toJson().toString()).put("version", version)
+        val sides = listOf(Edge.LEFT, Edge.RIGHT).map { Trigger.default(it).copy(slots = Trigger.slotsBefore3(it)!!) }
+        val bottom = Trigger.default(Edge.BOTTOM).copy(
+            slots = Trigger.slotsBefore3(Edge.BOTTOM)!!, alongStart = ActionRef.None, alongEnd = ActionRef.None,
+        )
+        for (version in 1..2) assertEquals(Config().triggers, Config.of(stored(version, sides[0], sides[1], bottom)).triggers)
+        // Position, length and width are the user's own, whatever the sections are.
+        val moved = Config.of(stored(2, bottom.copy(size = 40, location = 10, thickness = 20))).trigger(Edge.BOTTOM)
+        assertEquals(Trigger.default(Edge.BOTTOM).copy(size = 40, location = 10, thickness = 20), moved)
+        // One changed section and they all stay.
+        val own = bottom.copy(slots = bottom.slots.dropLast(1) + Slot(ActionRef(Action.SCREENSHOT)))
+        assertEquals(own.slots, Config.of(stored(2, own)).trigger(Edge.BOTTOM)!!.slots)
+        // Somebody who sets up the old sections in this version means them.
+        assertEquals(bottom, Config.of(stored(3, bottom)).trigger(Edge.BOTTOM))
+    }
+
+    @Test fun keysEndAboveTheNavigationBarWhileAKeyboardIsUp() {
+        val s = Screen(1080, 2400, 0, 3f, navBottom = 72)
+        assertEquals(0, s.keysEnd)
+        assertEquals(2400 - 72, s.copy(keyboardTop = 1500).keysEnd)
     }
 
     @Test fun fromTheHomeScreenPreviousAppIsTheNewestOne() {

@@ -54,6 +54,17 @@ data class Trigger(
 ) {
     val hasSlotAction: Boolean get() = slots.any { it.primary.isSet || it.secondary.isSet }
 
+    /** For settings stored before [Config.VERSION] 3: what the user never touched follows the defaults of today. */
+    fun fromBefore3(): Trigger {
+        val d = default(edge)
+        val along = alongStart.isSet || alongEnd.isSet
+        return copy(
+            slots = if (slots == slotsBefore3(edge)) d.slots else slots,
+            alongStart = if (along) alongStart else d.alongStart,
+            alongEnd = if (along) alongEnd else d.alongEnd,
+        )
+    }
+
     fun toJson(): JSONObject = JSONObject()
         .put("edge", edge.gravity)
         .put("enabled", enabled)
@@ -90,21 +101,30 @@ data class Trigger(
             )
         }
 
-        /** What the original app set up on first start. */
+        /** As on phones with gesture navigation: the sides go back, the bottom goes home or, held, to the recent apps. */
         fun default(edge: Edge): Trigger = when (edge) {
             Edge.LEFT, Edge.RIGHT -> Trigger(
                 edge, location = 100, size = 60, thickness = 12,
-                slots = listOf(Slot(ActionRef(Action.BACK), ActionRef(Action.PREVIOUS_APP))),
+                slots = listOf(Slot(ActionRef(Action.BACK))),
             )
             Edge.BOTTOM -> Trigger(
                 edge, location = 50, size = 100, thickness = 12,
-                slots = listOf(
-                    Slot(ActionRef(Action.BACK)),
-                    Slot(ActionRef(Action.HOME), ActionRef(Action.RECENTS)),
-                    Slot(ActionRef(Action.NOTIFICATIONS)),
-                ),
+                slots = listOf(Slot(ActionRef(Action.HOME), ActionRef(Action.RECENTS))),
+                // Right along the edge goes back through the apps, left forward again.
+                alongStart = ActionRef(Action.NEXT_APP), alongEnd = ActionRef(Action.PREVIOUS_APP),
             )
             Edge.TOP -> Trigger(edge, enabled = false, location = 50, size = 60, thickness = 12)
+        }
+
+        /** The default sections up to 0.0.3, which were those of the original app. */
+        internal fun slotsBefore3(edge: Edge): List<Slot>? = when (edge) {
+            Edge.LEFT, Edge.RIGHT -> listOf(Slot(ActionRef(Action.BACK), ActionRef(Action.PREVIOUS_APP)))
+            Edge.BOTTOM -> listOf(
+                Slot(ActionRef(Action.BACK)),
+                Slot(ActionRef(Action.HOME), ActionRef(Action.RECENTS)),
+                Slot(ActionRef(Action.NOTIFICATIONS)),
+            )
+            Edge.TOP -> null
         }
     }
 }
@@ -277,8 +297,11 @@ data class Config(
         .put("icon", icon.name)
 
     companion object {
-        /** 2: triggers turn with the screen unless the user says otherwise. */
-        const val VERSION = 2
+        /**
+         * 2: triggers turn with the screen unless the user says otherwise.
+         * 3: the sides only go back, the bottom is one section, and a swipe along it switches between apps.
+         */
+        const val VERSION = 3
 
         fun of(o: JSONObject): Config {
             val d = Config()
@@ -287,6 +310,7 @@ data class Config(
             val triggers = if (arr == null) d.triggers else (0 until arr.length())
                 .mapNotNull { arr.optJSONObject(it)?.let(Trigger::of) }
                 .distinctBy { it.edge }
+                .map { if (version < 3) it.fromBefore3() else it }
                 .ifEmpty { d.triggers }
             val apps = o.optJSONArray("pausedApps")
             // Up to 0.0.1 a group of edges had a style and one size.

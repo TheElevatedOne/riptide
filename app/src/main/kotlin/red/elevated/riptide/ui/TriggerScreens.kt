@@ -174,7 +174,7 @@ fun TriggerEditScreen(edge: Edge, back: () -> Unit) {
                     set { old -> old.copy(slots = old.slots.mapIndexed { j, s -> if (j == i) change(s) else s }) }
                 }
                 ActionRow("Swipe", slot.primary) { pick("Swipe") { a -> put { it.copy(primary = a) } } }
-                ActionRow("Swipe and hold", slot.secondary) { pick("Swipe and hold") { a -> put { it.copy(secondary = a) } } }
+                ActionRow("Swipe and hold", slot.secondary, none = "Same as the swipe") { pick("Swipe and hold") { a -> put { it.copy(secondary = a) } } }
             }
         }
         Group("Swipe along the edge") {
@@ -202,7 +202,7 @@ fun TriggerEditScreen(edge: Edge, back: () -> Unit) {
 }
 
 @Composable
-private fun ActionRow(title: String, action: ActionRef, onClick: () -> Unit) {
+private fun ActionRow(title: String, action: ActionRef, none: String? = null, onClick: () -> Unit) {
     val info = Action.info(action.type)
-    ItemRow(title, actionLabel(action), onClick = onClick, leading = { ActionIcon(action, info.icon) })
+    ItemRow(title, none.takeUnless { action.isSet } ?: actionLabel(action), onClick = onClick, leading = { ActionIcon(action, info.icon) })
 }

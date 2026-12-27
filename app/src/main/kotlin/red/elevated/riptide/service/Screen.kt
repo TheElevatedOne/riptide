@@ -38,6 +38,9 @@ data class Screen(
 ) {
     val landscape: Boolean get() = width > height
 
+    /** The row below which there are no keys of a keyboard: the top of the display while none is up. */
+    val keysEnd: Int get() = if (keyboardTop < height) height - navBottom else 0
+
     /** No status bar: a game, a video, a photo. */
     val fullscreen: Boolean get() = !statusBarVisible
 

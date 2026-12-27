@@ -141,7 +141,7 @@ fun HomeScreen(go: (String) -> Unit) {
         val needNavBar = remember(tick, config.keepNavBarHidden) {
             Device.isXiaomi && !(config.keepNavBarHidden && NavBarKeeper.canWrite(ctx))
         }
-        val needBattery = remember(tick) { Device.isXiaomi && !Background.unrestricted(ctx) }
+        val needBattery = remember(tick) { Device.isXiaomi && !(Background.unrestricted(ctx) && Background.mayOpenApps(ctx) != false) }
         if (accessibilityOn && (needNavBar || needBattery)) {
             Group("Finish setting up") {
                 if (needNavBar) {
@@ -150,7 +150,7 @@ fun HomeScreen(go: (String) -> Unit) {
                 if (needBattery) {
                     ItemRow(
                         "Let Riptide run in the background",
-                        "So that ${Device.systemName} does not stop the gestures; one tap with Shizuku",
+                        "So that ${Device.systemName} does not stop the gestures and lets them open apps; one tap with Shizuku",
                         Icons.Rounded.BatteryChargingFull,
                         onClick = { go("background") },
                     )

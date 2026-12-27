@@ -40,6 +40,7 @@ import red.elevated.riptide.anim.Edge
 import red.elevated.riptide.data.ActionRef
 import red.elevated.riptide.data.Config
 import red.elevated.riptide.data.Prefs
+import red.elevated.riptide.data.Trigger
 import red.elevated.riptide.gesture.Box
 import red.elevated.riptide.gesture.Frame
 import red.elevated.riptide.gesture.Geometry
@@ -79,9 +80,6 @@ class GestureService : AccessibilityService() {
     private var locked = false
     private var touching: TriggerWindow? = null
     private var refreshWaiting = false
-
-    /** A touch found the display changed since the strips were laid out; cleared by the next layout. */
-    private var stale = false
     private var iconColor = 0
     private val icons = HashMap<ActionRef, Drawable?>()
     private val launchable = HashMap<String, Boolean>()
@@ -138,7 +136,13 @@ class GestureService : AccessibilityService() {
         wm = getSystemService(WindowManager::class.java)
         anim = AnimWindow(this, wm)
         feedback = Feedback(this)
-        history = AppHistory(SystemClock::uptimeMillis) { isLaunchable(it) && it !in homePackages && it != packageName }
+        // Kept over restarts of the service, which an update of the app or the phone brings with it.
+        val seen = getSharedPreferences("history", MODE_PRIVATE)
+        history = AppHistory(
+            SystemClock::uptimeMillis,
+            seen.getString("apps", null).orEmpty().lines().filter { it.isNotBlank() },
+            { apps -> seen.edit().putString("apps", apps.joinToString("\n")).apply() },
+        ) { isLaunchable(it) && it !in homePackages }
         runner = ActionRunner(this, history)
         readPackages()
         connected = true
@@ -212,7 +216,9 @@ class GestureService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString()
-        if (pkg != null && pkg != packageName && pkg !in keyboardPackages && pkg != SYSTEM_UI) {
+        // Only a window that belongs to an activity says that it fills the screen. Bubbles, popups and overlays of other
+        // apps do not, and neither do Riptide's own strips: none of them is an app that came to the front.
+        if (pkg != null && event.isFullScreen && pkg !in keyboardPackages && pkg != SYSTEM_UI) {
             if (pkg in homePackages || isLaunchable(pkg)) history.onForeground(pkg)
         }
         checkLock()
@@ -281,7 +287,6 @@ class GestureService : AccessibilityService() {
             return
         }
         refreshWaiting = false
-        stale = false
         val s = try {
             if (Build.VERSION.SDK_INT < 30) readLegacyOrigin()
             Screen.read(this, wm)
@@ -305,13 +310,10 @@ class GestureService : AccessibilityService() {
                 windows.remove(trigger.edge)?.remove()
                 continue
             }
-            var frame = Geometry.frame(
-                s.width, s.height, s.rotation, trigger, config.rotateTriggers, s.density,
-                if (config.sidesAvoidKeyboard) s.keyboardTop else s.height,
-            )
-            if (config.coverSystemArea) frame = frame.cover(s)
+            val frame = frameOf(trigger, s)
             val w = windows.getOrPut(trigger.edge) { TriggerWindow(this, wm, trigger.edge, Output(trigger.edge), ::onTouchState) }
             w.recognizer.rotation = s.rotation
+            w.recognizer.alongBelow = s.keysEnd
             w.recognizer.holdMs = config.holdMs.toLong()
             if (w.apply(trigger, frame, s, paused == null && !replaying, config.showTriggers)) strips[trigger.edge] = frame.box else ok = false
         }
@@ -325,6 +327,15 @@ class GestureService : AccessibilityService() {
         installed = true
         statusFlow.value = ServiceStatus(s, paused, strips, NavBarKeeper.keeping)
         if (ok) failures = 0 else retry()
+    }
+
+    /** Where [trigger]'s strip belongs on [s]. */
+    private fun frameOf(trigger: Trigger, s: Screen): Frame {
+        val frame = Geometry.frame(
+            s.width, s.height, s.rotation, trigger, config.rotateTriggers, s.density,
+            if (config.sidesAvoidKeyboard) s.keyboardTop else s.height,
+        )
+        return if (config.coverSystemArea) frame.cover(s) else frame
     }
 
     private fun retry() {
@@ -416,11 +427,17 @@ class GestureService : AccessibilityService() {
         val s = screen ?: return
         val now = runCatching { Screen.read(this, wm) }.getOrNull() ?: return
         if (now.keyboardTop != s.keyboardTop || now.fullscreen != s.fullscreen || now.rotation != s.rotation || now.width != s.width) {
-            // The strips lie where they no longer belong, most often over a keyboard that has just come up. The touch
-            // that found this out was aimed at what is on the screen now: it is given up and the strips are moved.
-            stale = true
-            touching?.abandonTouch()
-            refresh("touch")
+            val w = touching
+            if (w != null && pauseReason(now) == null && config.trigger(w.edge)?.let { frameOf(it, now) } == w.frame) {
+                // The strip under the finger lies where it belongs. The others follow when the finger lifts.
+                w.recognizer.alongBelow = now.keysEnd
+                refreshWaiting = true
+            } else {
+                // The strip lies where it no longer belongs, most often over a keyboard that has just come up. The touch
+                // was aimed at what is on the screen now: it is given up and the strips are moved.
+                w?.abandonTouch()
+                refresh("touch")
+            }
         }
         if (now.keyboardTop < now.height) refreshLater()
     }
@@ -470,7 +487,10 @@ class GestureService : AccessibilityService() {
 
     private fun readPackages() {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        homePackages = packageManager.queryIntentActivities(home, 0).mapNotNull { it.activityInfo?.packageName }.toSet()
+        homePackages = packageManager.queryIntentActivities(home, 0)
+            // Below 0 is the stand-in for the time before the first unlock, which is part of the Settings app.
+            .filter { it.priority >= 0 }
+            .mapNotNull { it.activityInfo?.packageName }.toSet()
         keyboardPackages = runCatching {
             getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
         }.getOrDefault(emptySet())
@@ -487,11 +507,6 @@ class GestureService : AccessibilityService() {
     private fun onTouchState(window: TriggerWindow, down: Boolean) {
         if (down) {
             touching = window
-            if (stale) {
-                // The same finding, when the strip heard of the touch after the probe did.
-                window.abandonTouch()
-                refresh("touch")
-            }
         } else if (touching === window) {
             touching = null
             if (refreshWaiting) scheduleRefresh(0)

@@ -8,8 +8,9 @@ import rikka.shizuku.Shizuku
 import java.util.concurrent.Executors
 
 /**
- * Shell commands with ADB's rights, run through Shizuku when the user has it. Riptide uses it for three things: to
- * give itself WRITE_SECURE_SETTINGS without a computer, to stop the app in front, and to send key codes.
+ * Shell commands with ADB's rights, run through Shizuku when the user has it. Riptide uses it to give itself
+ * WRITE_SECURE_SETTINGS without a computer, to be allowed to run in the background, to open an app where the system
+ * does not let it, to stop the app in front, and to send key codes.
  */
 object Privileged {
     private const val REQUEST = 7411

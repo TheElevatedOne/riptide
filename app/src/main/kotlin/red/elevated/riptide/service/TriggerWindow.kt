@@ -71,6 +71,8 @@ class TriggerWindow(
         lastEvent = SystemClock.uptimeMillis()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // The strip was moved or switched off while this touch was on its way: it was aimed at something else.
+                if (!touchable || !frame.box.contains(e.rawX, e.rawY)) return
                 pointerId = e.getPointerId(0)
                 recognizer.down(e.rawX, e.rawY)
                 onTouchState(this, true)

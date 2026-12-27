@@ -86,6 +86,18 @@ held() {
     [ -n "${KEEP:-}" ] && cp "$shot" "$KEEP/$(echo "$name" | tr ' ' '-').raw"
     rm -f "$shot"
 }
+# infront <package> <name>: that app has to come to the front. Android 10 and 11 themselves hold back what an app opens
+# in the first 5 seconds after Home was pressed.
+infront() {
+    local top i tries=3
+    [ "$($ADB shell getprop ro.build.version.sdk | tr -d '\r')" -le 30 ] && tries=8
+    for i in $(seq $tries); do
+        sleep 0.8
+        top=$($ADB shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' | grep -oE '[a-zA-Z0-9_.]+/' | head -1)
+        [ "$top" = "$1/" ] && { pass=$((pass+1)); return; }
+    done
+    fail=$((fail+1)); echo "FAIL $2: in front is $top"
+}
 fullscreen() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity >/dev/null; sleep 2; }
 landscape() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity --ez landscape true >/dev/null; sleep 3; }
 home() { $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.MainActivity >/dev/null; sleep 1.2; }
@@ -96,10 +108,23 @@ all)
     home; edges portrait
     home
     read -r w h < <(wh)
-    expect 'bottom: action 2' "bottom left back" $((w/6)) $((h-3)) $((w/6)) $((h-220)) 120
+    expect 'bottom: action 1' "bottom left home" $((w/6)) $((h-3)) $((w/6)) $((h-220)) 120
     home
-    expect 'bottom: action 5' "bottom right notifications" $((w*5/6)) $((h-3)) $((w*5/6)) $((h-220)) 120
-    $ADB shell cmd statusbar collapse; home
+    expect 'bottom: action 1' "bottom right home" $((w*5/6)) $((h-3)) $((w*5/6)) $((h-220)) 120
+    home
+    # The sides have no hold action: a slow, long swipe still goes back.
+    expect 'left: action 2' "left slow back" 2 $((h*2/3)) $((w/2)) $((h*2/3)) 900
+    home
+    # Along the bottom edge: to the right for the previous app, to the left for the next, and the app really changes.
+    $ADB shell am start -a android.settings.SETTINGS >/dev/null; sleep 2; $ADB shell am start -n $PKG/red.elevated.riptide.MainActivity >/dev/null; sleep 2
+    expect 'bottom: action 11' "bottom slide right" $((w*4/10)) $((h-20)) $((w*8/10)) $((h-40)) 220
+    infront com.android.settings "previous app"
+    expect 'bottom: action 26' "bottom slide left" $((w*8/10)) $((h-20)) $((w*4/10)) $((h-40)) 220
+    infront $PKG "next app"
+    $ADB shell input keyevent HOME; sleep 1.5
+    expect 'bottom: action 11' "slide right on the home screen" $((w*4/10)) $((h-20)) $((w*8/10)) $((h-40)) 220
+    infront $PKG "last app from the home screen"
+    home
     expect 'bottom: action 3' "bottom hold recents" $((w/2)) $((h-3)) $((w/2)) $((h-420)) 900
     home
     quiet "short swipe" 2 $((h*2/3)) 40 $((h*2/3)) 120
@@ -121,7 +146,13 @@ all)
     $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity --ez keyboard true >/dev/null; sleep 3
     read -r w h < <(wh)
     quiet "side swipe on the keyboard" 2 $((h-250)) 200 $((h-250)) 120
+    # Two rows above the edge lie keys: a slide there is a thumb on the space bar.
+    quiet "slide over the keys" $((w*4/10)) $((h-150)) $((w*8/10)) $((h-150)) 220
     expect 'left: action 2' "side swipe above the keyboard" 2 $((h/2-150)) 200 $((h/2-150)) 120
+    # A keyboard goes without a word. The first swipe after it, on a strip it never touched, has to count.
+    $ADB shell am start --activity-clear-task -n $PKG/red.elevated.riptide.debug.ImmersiveActivity --ez keyboard true >/dev/null; sleep 3
+    $ADB shell input keyevent BACK; sleep 0.4
+    expect 'bottom: action 1' "bottom home right after the keyboard" $((w/2)) $((h-3)) $((w/2)) $((h-220)) 120
 
     echo "-- screen off and on"
     home

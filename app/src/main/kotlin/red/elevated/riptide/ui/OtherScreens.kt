@@ -221,8 +221,10 @@ fun BackgroundScreen(back: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val free = remember(tick) { Background.unrestricted(ctx) }
-    val shizuku = remember(tick) { Privileged.available() }
+    val seen = resumeTick()
+    val opens = remember(tick, seen) { Background.mayOpenApps(ctx) != false }
+    val free = remember(tick, seen) { Background.unrestricted(ctx) } && opens
+    val shizuku = remember(tick, seen) { Privileged.available() }
     Page("Running in the background", back) {
         Group("With Shizuku") {
             ItemRow(
@@ -231,7 +233,7 @@ fun BackgroundScreen(back: () -> Unit) {
                     !shizuku -> "Shizuku is not running. Start it, then come back here"
                     free -> "Battery optimisation is off for Riptide. Tap to set everything again"
                     else -> "Switches battery optimisation off for Riptide and lets it start and run by itself" +
-                        if (Device.isXiaomi) ", autostart included" else ""
+                        if (Device.isXiaomi) " and open other apps" else ""
                 },
                 Icons.Rounded.BatteryChargingFull,
                 enabled = shizuku && !busy,
@@ -258,6 +260,11 @@ fun BackgroundScreen(back: () -> Unit) {
             if (Device.isXiaomi) {
                 ItemRow("Battery saver", "Choose No restrictions", onClick = { if (!ctx.open(Background.batterySaverScreen(ctx))) ctx.openAppInfo() })
                 ItemRow("Autostart", "Switch Riptide on in the list", onClick = { if (!ctx.open(Background.autostartScreen())) ctx.openAppInfo() })
+                ItemRow(
+                    "Open other apps",
+                    if (opens) "Allowed" else "Switch on Open new windows while running in the background. Without it ${Device.systemName} blocks Previous app, Next app and Open app",
+                    onClick = { if (!ctx.open(Background.otherPermissionsScreen(ctx))) ctx.openAppInfo() },
+                )
                 ItemRow("Lock Riptide in Recents", "Open Recents, long-press Riptide and tap the lock")
             } else {
                 ItemRow("Battery", "In App info, set battery use to Unrestricted", onClick = { ctx.openAppInfo() })
@@ -396,8 +403,8 @@ fun AboutScreen(back: () -> Unit) {
     Page("Help and about", back) {
         Group("How it works") {
             ItemRow("Swipe", "Swipe in from an edge and lift: the first action of that section runs")
-            ItemRow("Swipe and hold", "Swipe further in and rest the finger: the icon changes and the second action runs when you lift")
-            ItemRow("Swipe along", "Slide along the edge instead of away from it for two more actions per edge")
+            ItemRow("Swipe and hold", "Swipe further in or rest the finger: the icon changes and the second action runs when you lift")
+            ItemRow("Swipe along", "Slide along the bottom edge to switch between apps. Every edge has two such actions")
             ItemRow("Change your mind", "Move the finger back to the edge before lifting and nothing happens")
         }
         Group("If gestures stop working") {

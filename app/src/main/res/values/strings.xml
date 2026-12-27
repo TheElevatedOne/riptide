@@ -47,6 +47,7 @@
     <string name="toast_needs_secure_settings">Riptide needs the secure settings permission for this (see Navigation bar)</string>
     <string name="toast_no_assistant">No assistant app found</string>
     <string name="toast_no_other_app">No other app to switch to</string>
+    <string name="toast_may_not_open_apps">The system keeps Riptide from opening apps. Allow it in Riptide: Advanced, Running in the background</string>
     <string name="toast_app_missing">That app is no longer installed</string>
     <string name="toast_shortcut_failed">The shortcut could not be opened</string>
     <string name="toast_needs_write_settings">Allow Riptide to change system settings first</string>

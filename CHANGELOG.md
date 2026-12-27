@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.4-alpha
+
+Set up like a phone with gesture navigation.
+
+- **New defaults.** The left and right edge only go back. The whole bottom edge is one section: a quick swipe goes home,
+  a long swipe or a hold opens the recent apps. It used to be split into Back, Home and Notifications. Sections you never
+  changed follow the new defaults with this update, sections of your own stay as they are.
+- **Slide along the bottom edge to switch apps**: to the right for the previous app, to the left for the next one. The
+  gesture was there but had no action until you gave it one. The shape now comes out fully and shows its icon.
+- Holding on a section without a hold action runs its swipe action. It did nothing before.
+- Previous and next app remember their list when the service restarts. The Settings app and Riptide itself are now part
+  of it, popups and bubbles of other apps no longer are. As long as no app is known, Previous app opens the recent apps.
+- HyperOS can keep an app from opening others. Riptide then opens them through Shizuku if that is running, and tells you
+  where the switch is if not: **Advanced → Running in the background → Open other apps**.
+- A thumb that slides over the keys of an open keyboard does not switch apps.
+- **Swipe twice in fullscreen** now holds for slides along an edge too.
+- A swipe that starts just as a keyboard opens or closes is no longer given up if its own strip stays where it is.
+
 ## 0.0.3-alpha
 
 Fixes for a phone on its side.

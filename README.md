@@ -34,8 +34,9 @@ navigation bar hidden on Xiaomi phones (HyperOS, MIUI) that only offer gestures 
 ## Features
 
 - **Three edges** – left, right and bottom, each with its own position, length, width and visibility.
-- **Up to 5 sections per edge** – the bottom edge starts as Back, Home and Notifications; each section has a swipe
-  and a swipe-and-hold action.
+- **Set up like a phone with gestures** – the sides go back, a quick swipe from the bottom goes home, a long swipe or a
+  hold opens the recent apps, and a slide along the bottom switches between apps.
+- **Up to 5 sections per edge** – each with a swipe and a swipe-and-hold action of its own.
 - **Swipes along the edge** – two more actions per edge for sliding along it instead of away from it.
 - **28 actions** – Back, Home, Recents, previous and next app, notifications, quick settings, split screen,
   assistant, Circle to Search, screenshot, lock, power menu, media keys, flashlight, open an app or a shortcut, and
@@ -88,7 +89,8 @@ service only shows if you allow notifications for Riptide yourself.
 | To do this | Do that |
 | --- | --- |
 | Run an action | Swipe in from an edge and lift the finger |
-| Run the second action | Swipe further in and rest the finger until the icon changes, then lift |
+| Run the second action | Swipe further in or rest the finger until the icon changes, then lift |
+| Switch between apps | Slide along the bottom edge: right for the previous app, left for the next |
 | Cancel | Move the finger back to the edge before lifting |
 | Change what a swipe does | **Triggers → an edge → a section** |
 | Split an edge into sections | **Triggers → an edge → Sections** |
@@ -166,8 +168,9 @@ There is no internet permission.
 - **New**: Circle to Search, next app, media keys, flashlight, the navigation bar keeper, tap pass-through,
   automation broadcasts, the diagnostics log, six more animation styles, icon sets and own pictures for actions, and
   a Material 3 interface.
-- **Different by default**: triggers turn with the screen, a fast flick still shows the whole shape, and one size
-  became length, depth and icon size. All three can be set back.
+- **Different by default**: the bottom edge is one section instead of three, the sides only go back, triggers turn with
+  the screen, a fast flick still shows the whole shape, and one size became length, depth and icon size. All of it can
+  be set back.
 
 ## Known limitations
 
@@ -177,7 +180,10 @@ There is no internet permission.
 - Xiaomi's autostart and start-in-background switches are set by their number (app-ops 10008 and 10021). That has
   not been confirmed on a phone; the page says which of its steps did not go through.
 - A picture for an action has to be a PNG, WebP or JPEG. SVG files are not read.
-- Previous and next app only know the apps opened since the service started.
+- Previous and next app know the last 16 apps that came to the front while the service ran.
+- Android 10 and 11 hold back an app that is opened within 5 seconds after Home, so Previous app is late then.
+- Since Android 13 the system plays its own animation between two apps. On stock Android 17 the next screen comes in
+  from the right for Previous app too.
 - On Android 10 the side strips do not move away from the keyboard on every phone.
 - The interface is English only.
 

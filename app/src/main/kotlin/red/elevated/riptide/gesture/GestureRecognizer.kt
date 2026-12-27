@@ -13,7 +13,7 @@ import kotlin.math.max
  * - pull into the screen 24 dp and one of the strip's slots is picked (the part of the strip under the finger);
  *   within 56 dp the pick still follows the finger sideways, beyond that it is locked,
  * - let go: the slot's quick-swipe action runs,
- * - pull 102 dp and stay out for [holdMs]: the slot's swipe-and-hold action is picked instead,
+ * - pull 102 dp and stay out for [holdMs]: the slot's swipe-and-hold action is picked instead, if it has one,
  * - slide 40 dp along the strip instead of into the screen: the strip's own "along" action runs at once.
  *
  * It knows nothing of Android: coordinates are display pixels and the clock is handed in, so it is tested on the PC.
@@ -60,6 +60,12 @@ class GestureRecognizer(
     /** While set, the first swipe of a touch only buzzes; a swipe within [CONFIRM_MS] after it works. */
     var needsConfirm = false
 
+    /**
+     * On the bottom edge a slide along the strip only counts when it begins below this display row. While a keyboard is
+     * up that is where its keys end: a thumb that slides over the space bar is not switching apps.
+     */
+    var alongBelow = 0
+
     private val lockDist = dp(8)
     private val pickDist = dp(24)
     private val pickDistInstant = dp(16)
@@ -78,7 +84,6 @@ class GestureRecognizer(
     private var locked = false
     private var started = false
     private var done = false
-    private var alongDir: Edge? = null
     private var alongChecked = false
     private var index = -1
     private var secondary = false
@@ -95,7 +100,6 @@ class GestureRecognizer(
         secondary = false
         holdStart = -1L
         done = false
-        alongDir = null
         alongChecked = false
         scrolling = false
         locked = false
@@ -175,26 +179,27 @@ class GestureRecognizer(
         val dy = y - downY
         val box = frame.box
 
-        if (!alongChecked && max(abs(dx), abs(dy)) > alongDist) {
+        if (!done && needsConfirm && max(abs(dx), abs(dy)) > confirmDist && lastConfirm + CONFIRM_MS < now()) {
+            lastConfirm = now()
+            finishWithFeedback()
+        }
+
+        if (!done && !alongChecked && max(abs(dx), abs(dy)) > alongDist) {
             alongChecked = true
             val horizontal = if (dx > 0) Edge.RIGHT else Edge.LEFT
             val verticalDir = if (dy > 0) Edge.BOTTOM else Edge.TOP
-            val dir = if (box.vertical) {
+            val dir = if (frame.edge.vertical) {
                 if (abs(dx) > alongSlack) horizontal else if (abs(dx) > abs(dy)) horizontal else verticalDir
             } else {
                 if (abs(dy) > alongSlack) verticalDir else if (abs(dx) > abs(dy)) horizontal else verticalDir
             }
-            alongDir = dir
-            val action = alongAction(dir)
+            val action = alongAction(dir).takeUnless { frame.edge == Edge.BOTTOM && downY < alongBelow }
             if (action != null) {
+                out.onPick(action, false)
+                pullOut(x, y)
                 out.onAction(action, x.toInt(), y.toInt())
                 finishWithFeedback()
             }
-        }
-
-        if (!done && needsConfirm && max(abs(dx), abs(dy)) > confirmDist && lastConfirm + CONFIRM_MS < now()) {
-            lastConfirm = now()
-            finishWithFeedback()
         }
 
         if (!started || done) return
@@ -227,7 +232,8 @@ class GestureRecognizer(
             newIndex = if (past) 0 else -1
         }
 
-        var sec = newIndex != -1 && inward > holdDist && holdStart + holdMs < now()
+        // Where holding has no action of its own it is still the swipe: a slow Back is a Back.
+        var sec = newIndex != -1 && inward > holdDist && holdStart + holdMs < now() && slot(newIndex)?.secondary?.isSet == true
         if (sec && holdStart == -1L) {
             holdStart = now()
             sec = false
@@ -256,6 +262,20 @@ class GestureRecognizer(
         if (action.isSet) out.onAction(action, x.toInt(), y.toInt())
     }
 
+    /**
+     * A finger that slides along the edge pulls out no more than a sliver. The shape is sent all the way out where the
+     * finger is, so that it shows what is being done before it goes.
+     */
+    private fun pullOut(x: Float, y: Float) {
+        val box = frame.box
+        when (frame.edge) {
+            Edge.LEFT -> out.onMove(null, y.toInt(), box.left + holdDist.toFloat(), y)
+            Edge.RIGHT -> out.onMove(null, y.toInt(), box.right - holdDist.toFloat(), y)
+            Edge.TOP -> out.onMove(x.toInt(), null, x, box.top + holdDist.toFloat())
+            Edge.BOTTOM -> out.onMove(x.toInt(), null, x, box.bottom - holdDist.toFloat())
+        }
+    }
+
     private fun finishWithFeedback() {
         done = true
         out.onRelease()
@@ -271,10 +291,11 @@ class GestureRecognizer(
     private fun alongAction(dir: Edge): ActionRef? {
         val start = trigger.alongStart.takeIf { it.isSet }
         val end = trigger.alongEnd.takeIf { it.isSet }
-        return if (frame.box.vertical) {
+        return if (frame.edge.vertical) {
+            // The bottom trigger on the right edge, in the 90 degree turn, has the phone's own right at the top.
             when (dir) {
-                Edge.TOP -> start
-                Edge.BOTTOM -> end
+                Edge.TOP -> if (frame.reversed) end else start
+                Edge.BOTTOM -> if (frame.reversed) start else end
                 else -> null
             }
         } else {
