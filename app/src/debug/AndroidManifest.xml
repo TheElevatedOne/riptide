@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: a fullscreen screen for tools/emu-test.sh, standing in for a game or a video. -->
+        <activity
+            android:name=".debug.ImmersiveActivity"
+            android:exported="true"
+            android:label="FNG fullscreen test" />
+    </application>
+</manifest>

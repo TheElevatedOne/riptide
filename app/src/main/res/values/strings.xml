@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FNG</string>
+    <string name="service_summary">Swipe from the screen edges to go back, home and more</string>
+    <string name="service_description">FNG puts thin touch strips on the edges of the screen and runs the action you chose when you swipe from one: Back, Home, Recents and others.\n\nIt uses the accessibility service to draw these strips over other apps, to press the system\'s navigation buttons for you and to see which app is in front. It does not read what is on the screen and it has no internet access.</string>
+    <string name="tile_label">FNG gestures</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off</string>
+    <string name="keepalive_channel">Keeps gestures running</string>
+    <string name="keepalive_channel_description">A silent notification that stops the system from freezing FNG. You can hide it.</string>
+    <string name="keepalive_title">Gestures are on</string>
+    <string name="keepalive_text">Tap to open FNG</string>
+
+    <string name="action_none">Nothing</string>
+    <string name="action_back">Back</string>
+    <string name="action_home">Home</string>
+    <string name="action_recents">Recent apps</string>
+    <string name="action_previous_app">Previous app</string>
+    <string name="action_next_app">Next app</string>
+    <string name="action_last_app">Last app (system)</string>
+    <string name="action_last_app_note">Presses Recents twice</string>
+    <string name="action_notifications">Notifications</string>
+    <string name="action_quick_settings">Quick settings</string>
+    <string name="action_split_screen">Split screen</string>
+    <string name="action_assistant">Assistant</string>
+    <string name="action_voice_assistant">Voice assistant</string>
+    <string name="action_circle_to_search">Circle to Search</string>
+    <string name="action_screenshot">Screenshot</string>
+    <string name="action_lock_screen">Lock screen</string>
+    <string name="action_power_dialog">Power menu</string>
+    <string name="action_volume_panel">Volume panel</string>
+    <string name="action_media_play_pause">Play / pause</string>
+    <string name="action_media_next">Next track</string>
+    <string name="action_media_previous">Previous track</string>
+    <string name="action_flashlight">Flashlight</string>
+    <string name="action_rotation_toggle">Auto-rotate on / off</string>
+    <string name="action_keyboard_picker">Choose keyboard</string>
+    <string name="action_one_handed">One-handed mode</string>
+    <string name="action_one_handed_note">Shrinks towards the side you swiped on</string>
+    <string name="action_toggle_navbar">Show / hide navigation bar</string>
+    <string name="action_kill_app">Close current app</string>
+    <string name="action_keycode">Key press</string>
+    <string name="action_app">Open app</string>
+    <string name="action_shortcut">Shortcut</string>
+
+    <string name="toast_not_supported">Not supported on this phone</string>
+    <string name="toast_needs_secure_settings">FNG needs the secure settings permission for this (see Navigation bar)</string>
+    <string name="toast_no_assistant">No assistant app found</string>
+    <string name="toast_no_other_app">No other app to switch to</string>
+    <string name="toast_app_missing">That app is no longer installed</string>
+    <string name="toast_shortcut_failed">The shortcut could not be opened</string>
+    <string name="toast_needs_write_settings">Allow FNG to change system settings first</string>
+    <string name="toast_rotation_locked">Rotation locked</string>
+    <string name="toast_rotation_auto">Auto-rotate on</string>
+    <string name="toast_needs_shizuku">This needs Shizuku (see Navigation bar)</string>
+    <string name="toast_kill_failed">Could not close the app</string>
+</resources>

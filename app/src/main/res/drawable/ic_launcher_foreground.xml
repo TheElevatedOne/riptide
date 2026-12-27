@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The screen edge with the swipe bulge coming out of it, and the back arrow in the bulge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="8">
+        <path android:fillColor="#FFFFFF" android:pathData="M30,30 C31.1,30 32,30.9 32,32 L32,76 C32,77.1 31.1,78 30,78 C28.9,78 28,77.1 28,76 L28,32 C28,30.9 28.9,30 30,30 Z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M32,34 C32,45 62,43 62,54 C62,65 32,63 32,74 Z M51,48 L48.5,45.5 L40,54 L48.5,62.5 L51,60 L45,54 Z" />
+    </group>
+</vector>
